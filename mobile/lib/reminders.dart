@@ -47,13 +47,15 @@ class Reminders {
     await _init();
     var granted = on;
     if (on) {
-      granted = await _plugin
-                  .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()
-                  ?.requestPermissions(alert: true, sound: true) ??
-              await _plugin
-                  .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-                  ?.requestNotificationsPermission() ??
-              false;
+      granted =
+          await _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()?.requestPermissions(
+            alert: true,
+            sound: true,
+          ) ??
+          await _plugin
+              .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+              ?.requestNotificationsPermission() ??
+          false;
     }
     await (await SharedPreferences.getInstance()).setBool(_key, granted);
     if (!granted) await _plugin.cancelAll();

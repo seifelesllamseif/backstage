@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'dart:convert';
 
 import 'package:cupertino_native_better/cupertino_native_better.dart';
@@ -59,31 +61,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return Scaffold(
       body: Stack(
         children: [
-          IndexedStack(index: _tab, children: const [TreeTab(), HabitsTab(), GardenTab()]),
+          IndexedStack(
+            index: _tab,
+            children: const [
+              TreeTab(),
+              // Cream page: dark status bar (the sky tabs set their own).
+              AnnotatedRegion(value: SystemUiOverlayStyle.dark, child: HabitsTab()),
+              GardenTab(),
+            ],
+          ),
           Positioned(
             left: 0,
             right: 0,
             bottom: 0,
             child: SafeArea(
               top: false,
-              child: nativeGlass
-                  // The real iOS 26 tab bar, Liquid Glass and all.
-                  ? CNTabBar(
-                      items: const [
-                        CNTabBarItem(label: 'Tree', icon: CNSymbol('tree'), activeIcon: CNSymbol('tree.fill')),
-                        CNTabBarItem(label: 'Habits', icon: CNSymbol('camera.macro')),
-                        CNTabBarItem(
-                          label: 'Garden',
-                          icon: CNSymbol('person.3'),
-                          activeIcon: CNSymbol('person.3.fill'),
-                        ),
-                      ],
-                      currentIndex: _tab,
-                      onTap: _select,
-                      tint: Palette.leaf,
-                      iconSize: 24,
-                    )
-                  : _FrostedBar(index: _tab, onTap: _select),
+              child: _Dock(index: _tab, onTap: _select),
             ),
           ),
         ],
@@ -92,63 +85,92 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
-/// Floating frosted pill for Android and older iOS.
-class _FrostedBar extends StatelessWidget {
-  const _FrostedBar({required this.index, required this.onTap});
+/// Floating forest dock: the tab bar on every platform. The current tab
+/// opens into a cream capsule with its name; the others are quiet icons.
+class _Dock extends StatelessWidget {
+  const _Dock({required this.index, required this.onTap});
   final int index;
   final ValueChanged<int> onTap;
   static const _items = [
-    (CupertinoIcons.tree, 'Tree'),
-    (Icons.local_florist_outlined, 'Habits'),
-    (CupertinoIcons.person_3_fill, 'Garden'),
+    (Icons.park_outlined, Icons.park_rounded, 'Tree'),
+    (Icons.local_florist_outlined, Icons.local_florist_rounded, 'Habits'),
+    (Icons.forest_outlined, Icons.forest_rounded, 'Garden'),
   ];
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(22, 0, 22, MediaQuery.paddingOf(context).bottom > 0 ? 0 : 12),
-    child: Frosted(
-      radius: 32,
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: Row(
-          children: [
-            for (final (i, (icon, text)) in _items.indexed)
-              Expanded(
-                child: Semantics(
-                  button: true,
-                  selected: i == index,
-                  label: text,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => onTap(i),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeOutCubic,
-                      height: 54,
-                      decoration: BoxDecoration(
-                        color: i == index ? const Color(0x1215241B) : Colors.transparent,
-                        borderRadius: BorderRadius.circular(28),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(icon, size: 23, color: i == index ? Palette.leaf : Palette.ink),
-                          const SizedBox(height: 2),
-                          Text(
-                            text,
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
-                              color: i == index ? Palette.leaf : Palette.ink,
+    padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom > 0 ? 4 : 16),
+    child: Center(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(32),
+          boxShadow: const [BoxShadow(color: Color(0x401C3526), blurRadius: 24, offset: Offset(0, 10))],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(32),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+            child: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: Palette.forest.withValues(alpha: 0.92),
+                borderRadius: BorderRadius.circular(32),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final (i, (icon, active, text)) in _items.indexed)
+                    Semantics(
+                      button: true,
+                      selected: i == index,
+                      label: text,
+                      excludeSemantics: true,
+                      child: Pressable(
+                        onTap: () => onTap(i),
+                        scale: 0.92,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 260),
+                          curve: Curves.easeOutCubic,
+                          height: 52,
+                          padding: EdgeInsets.symmetric(horizontal: i == index ? 18 : 16),
+                          decoration: BoxDecoration(
+                            color: i == index ? Palette.bg : Colors.transparent,
+                            borderRadius: BorderRadius.circular(26),
+                          ),
+                          child: AnimatedSize(
+                            duration: const Duration(milliseconds: 260),
+                            curve: Curves.easeOutCubic,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  i == index ? active : icon,
+                                  size: 23,
+                                  color: i == index ? Palette.forest : Palette.bg.withValues(alpha: 0.72),
+                                ),
+                                if (i == index) ...[
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    text,
+                                    style: const TextStyle(
+                                      color: Palette.forest,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: -0.2,
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
-                ),
+                ],
               ),
-          ],
+            ),
+          ),
         ),
       ),
     ),
@@ -194,11 +216,11 @@ Future<void> signOut(WidgetRef ref) async {
 
 (IconData, Color, String) season(Json s) {
   final away = s['daysAway'] as int, streak = s['streak'] as int;
-  const autumn = Color(0xFFD9772E);
-  if (away >= 13) return (CupertinoIcons.snow, const Color(0xFF5B8DEF), 'Winter · ship a task to bring spring back');
+  const autumn = Palette.flame;
+  if (away >= 13) return (CupertinoIcons.snow, Palette.dusk, 'Winter · ship a task to bring spring back');
   if (away >= 7) return (CupertinoIcons.wind, autumn, 'Your leaves are falling');
   if (away >= 4) return (CupertinoIcons.wind, autumn, 'Autumn · your leaves are turning');
-  if (away >= 2) return (CupertinoIcons.drop_fill, const Color(0xFF4BA3E3), 'Thirsty · the grass is drying');
+  if (away >= 2) return (CupertinoIcons.drop_fill, Palette.dusk, 'Thirsty · the grass is drying');
   if (streak >= 7) return (CupertinoIcons.flame_fill, Palette.flame, '$streak-day streak · lush');
   return (CupertinoIcons.sparkles, Palette.leaf, 'Healthy and growing');
 }
@@ -693,7 +715,7 @@ class _Week extends StatelessWidget {
                                   ? (i > today ? Palette.bg : Palette.line)
                                   : i == today
                                   ? Palette.leaf
-                                  : const Color(0xFF9ED5A6),
+                                  : Palette.sprout,
                             ),
                           ),
                         ),
@@ -827,7 +849,7 @@ class _LeafRow extends StatelessWidget {
             Text(ago(t['doneAt']), style: caption),
             if (ref != null) ...[
               const SizedBox(width: 6),
-              const Icon(CupertinoIcons.chevron_right, size: 14, color: Color(0xFFC4C8C2)),
+              const Icon(CupertinoIcons.chevron_right, size: 14, color: Palette.line),
             ],
           ],
         ),
@@ -918,7 +940,7 @@ class _Settings extends ConsumerWidget {
                 decoration: const BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: LinearGradient(
-                    colors: [Color(0xFF5CC97A), Palette.leaf],
+                    colors: [Palette.leaf, Palette.forest],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
@@ -956,7 +978,7 @@ class _Settings extends ConsumerWidget {
               ),
               _Toggle(
                 icon: CupertinoIcons.link,
-                color: const Color(0xFF3B82F6),
+                color: Palette.dusk,
                 title: 'Public link',
                 subtitle: me['publicUrl'] == null
                     ? 'Set a profile handle on the website first.'
@@ -1099,7 +1121,7 @@ class _ConnectAi extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _ActionRow(
     icon: CupertinoIcons.sparkles,
-    color: const Color(0xFF8B5CF6),
+    color: Palette.plum,
     title: 'Connect your AI',
     subtitle: url == null
         ? 'Ask an admin to install the MCP plugin on the website.'
@@ -1233,7 +1255,7 @@ class _ReminderToggleState extends State<_ReminderToggle> {
   @override
   Widget build(BuildContext context) => _Toggle(
     icon: CupertinoIcons.bell_fill,
-    color: const Color(0xFFFF5A5F),
+    color: Palette.red,
     title: 'Tree reminders',
     subtitle: 'A nudge only when your tree starts to dry out. Never while you’re active.',
     value: _on ?? false,

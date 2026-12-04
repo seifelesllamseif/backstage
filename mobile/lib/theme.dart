@@ -6,18 +6,24 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-// Warm grouped background, white cards, deep-forest ink, one green. The
-// system font (SF Pro on iOS) so Flutter text matches the native glass bars.
+// One palette, taken from the island: cream paper, moss, bark-dark forest,
+// and a few quiet accents (amber sun, terracotta, dusk, plum). Green means
+// growth only; actions are forest. The system font (SF Pro on iOS).
 class Palette {
-  static const bg = Color(0xFFF3F1EB);
-  static const card = Color(0xFFFFFFFF);
-  static const ink = Color(0xFF15241B);
-  static const muted = Color(0xFF8A928B);
-  static const line = Color(0xFFE6E3DA);
-  static const leaf = Color(0xFF34A853);
-  static const flame = Color(0xFFFF8A1F);
-  static const sky = Color(0xFFCFE7EF);
-  static const red = Color(0xFFE5484D);
+  static const bg = Color(0xFFF4F0E6);
+  static const card = Color(0xFFFFFCF6);
+  static const ink = Color(0xFF16241B);
+  static const muted = Color(0xFF8A8475);
+  static const line = Color(0xFFE8E1D3);
+  static const leaf = Color(0xFF3E9A5C);
+  static const sprout = Color(0xFFA9D88B);
+  static const forest = Color(0xFF1C3526);
+  static const flame = Color(0xFFE39342);
+  static const sky = Color(0xFFDCE6EE);
+  static const dusk = Color(0xFF5D7DB8);
+  static const plum = Color(0xFF8C6BB5);
+  static const blossom = Color(0xFFE07A93);
+  static const red = Color(0xFFC9553F);
 }
 
 /// iOS 26+ draws Liquid Glass itself; everywhere else gets a Flutter
@@ -39,7 +45,7 @@ ThemeData buildTheme() {
     scaffoldBackgroundColor: Palette.bg,
     splashFactory: NoSplash.splashFactory,
     highlightColor: Colors.transparent,
-    cupertinoOverrideTheme: const CupertinoThemeData(primaryColor: Palette.leaf, brightness: Brightness.light),
+    cupertinoOverrideTheme: const CupertinoThemeData(primaryColor: Palette.forest, brightness: Brightness.light),
   );
   return base.copyWith(
     textTheme: base.textTheme.apply(bodyColor: Palette.ink, displayColor: Palette.ink),
@@ -56,14 +62,14 @@ ThemeData buildTheme() {
       ),
     ),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: Palette.ink,
+      backgroundColor: Palette.forest,
       behavior: SnackBarBehavior.floating,
       contentTextStyle: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white, fontSize: 15),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: Palette.leaf,
+        foregroundColor: Palette.forest,
         textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
       ),
     ),
@@ -127,7 +133,7 @@ class _PressableState extends State<Pressable> {
   );
 }
 
-/// The one call to action on a screen: a green capsule.
+/// The one call to action on a screen: a forest capsule.
 class BigButton extends StatelessWidget {
   const BigButton({super.key, required this.label, this.onTap, this.icon, this.busy = false});
   final String label;
@@ -147,22 +153,22 @@ class BigButton extends StatelessWidget {
           height: 54,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: on || busy ? Palette.leaf : Palette.line,
+            color: on || busy ? Palette.forest : Palette.line,
             borderRadius: BorderRadius.circular(27),
           ),
           child: busy
-              ? const CupertinoActivityIndicator(color: Colors.white)
+              ? const CupertinoActivityIndicator(color: Palette.bg)
               : Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (icon != null) ...[
-                      Icon(icon, color: on ? Colors.white : Palette.muted, size: 19),
+                      Icon(icon, color: on ? Palette.bg : Palette.muted, size: 19),
                       const SizedBox(width: 8),
                     ],
                     Text(
                       label,
                       style: TextStyle(
-                        color: on ? Colors.white : Palette.muted,
+                        color: on ? Palette.bg : Palette.muted,
                         fontSize: 17,
                         fontWeight: FontWeight.w600,
                       ),
@@ -178,7 +184,15 @@ class BigButton extends StatelessWidget {
 /// Round glass button over the scene: a native Liquid Glass button on iOS,
 /// a frosted circle elsewhere.
 class GlassButton extends StatelessWidget {
-  const GlassButton({super.key, required this.symbol, required this.icon, required this.label, this.onTap, this.tint, this.dark = false});
+  const GlassButton({
+    super.key,
+    required this.symbol,
+    required this.icon,
+    required this.label,
+    this.onTap,
+    this.tint,
+    this.dark = false,
+  });
   final String symbol; // SF Symbol name, iOS
   final IconData icon; // everywhere else
   final String label;
@@ -266,7 +280,7 @@ class Group extends StatelessWidget {
   );
 }
 
-/// Coloured rounded square holding a white glyph (the Settings app look).
+/// Soft tinted square holding a coloured glyph.
 class IconTile extends StatelessWidget {
   const IconTile(this.icon, this.color, {super.key, this.size = 32});
   final IconData icon;
@@ -276,15 +290,8 @@ class IconTile extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: size,
     height: size,
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(size * 0.28),
-      gradient: LinearGradient(
-        colors: [Color.lerp(color, Colors.white, 0.2)!, color],
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-      ),
-    ),
-    child: Icon(icon, color: Colors.white, size: size * 0.56),
+    decoration: BoxDecoration(borderRadius: BorderRadius.circular(size * 0.3), color: color.withValues(alpha: 0.14)),
+    child: Icon(icon, color: color, size: size * 0.56),
   );
 }
 
