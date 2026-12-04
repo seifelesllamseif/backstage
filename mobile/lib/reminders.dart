@@ -86,7 +86,7 @@ class Reminders {
   }
 
   static Future<void> clear() async {
-    if (!_ready) return;
+    await _init();
     await _plugin.cancelAll();
   }
 }
