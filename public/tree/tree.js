@@ -550,14 +550,13 @@
   }
 
   // ─── Scene ───────────────────────────────────────────────────────────
-  function mount(el, opts) {
-    opts = opts || {}
+  function mount(el) {
     const scene = new T.Scene()
     const renderer = new T.WebGLRenderer({
       antialias: true,
       preserveDrawingBuffer: true
     })
-    renderer.setClearColor(opts.background || 0xf4efe6)
+    renderer.setClearColor(0xf4efe6)
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = T.PCFSoftShadowMap

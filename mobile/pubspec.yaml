@@ -43,7 +43,6 @@ dependencies:
   flutter_local_notifications: ^20.1.0
   timezone: ^0.10.1
   flutter_timezone: ^5.1.1
-  path_provider: ^2.1.5
   shared_preferences: ^2.5.5
   http: ^1.6.0
 

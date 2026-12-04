@@ -33,7 +33,6 @@ export type SkillState = {
   color: string
   level: number
   leaves: number
-  leavesThisWeek: number
 }
 
 export type TreeState = {
@@ -125,11 +124,9 @@ export function computeTree(input: TreeInput): TreeState {
         name: s.name,
         color: s.color ?? PALETTE[bySkill.size % PALETTE.length],
         level: 0,
-        leaves: 0,
-        leavesThisWeek: 0
+        leaves: 0
       }
       cur.leaves++
-      if (thisWeek) cur.leavesThisWeek++
       bySkill.set(s.name, cur)
     }
   }

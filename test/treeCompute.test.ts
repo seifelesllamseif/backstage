@@ -36,9 +36,9 @@ describe('tree compute', () => {
         task('2026-11-20T10:00:00Z')
       ]
     })
-    expect(s.skills.map((x) => [x.name, x.leaves, x.leavesThisWeek])).toEqual([
-      ['Design', 3, 2],
-      ['Frontend', 1, 1]
+    expect(s.skills.map((x) => [x.name, x.leaves])).toEqual([
+      ['Design', 3],
+      ['Frontend', 1]
     ])
     expect(s.skills[0].level).toBe(2)
     expect(s.general).toBe(1)

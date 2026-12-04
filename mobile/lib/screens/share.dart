@@ -1,11 +1,9 @@
-import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -44,11 +42,9 @@ class _ShareSheetState extends ConsumerState<_ShareSheet> {
       final boundary = _card.currentContext!.findRenderObject() as RenderRepaintBoundary;
       final image = await boundary.toImage(pixelRatio: 3);
       final png = await image.toByteData(format: ui.ImageByteFormat.png);
-      final file = File('${(await getTemporaryDirectory()).path}/grove.png');
-      await file.writeAsBytes(png!.buffer.asUint8List());
       final url = me['settings']['isPublic'] == true ? me['publicUrl'] : null;
       await SharePlus.instance.share(ShareParams(
-        files: [XFile(file.path, mimeType: 'image/png')],
+        files: [XFile.fromData(png!.buffer.asUint8List(), mimeType: 'image/png', name: 'grove.png')],
         text: url == null ? 'My tree on Grove' : 'My tree on Grove: $url',
         sharePositionOrigin: const Rect.fromLTWH(0, 0, 1, 1),
       ));

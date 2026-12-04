@@ -244,7 +244,7 @@ async function mine(db: SupabaseClient, who: Who, origin: string) {
     settings,
     state: states.get(who.id)!,
     publicUrl: who.slug
-      ? `${origin}/api/p/tree/u/${encodeURIComponent(who.slug)}`
+      ? `${origin}/tree/embed.html?u=${encodeURIComponent(who.slug)}`
       : null,
     // + task ref; DashboardShell opens the task slide-over from ?task=.
     taskUrl: `${origin}/dashboard?task=`
@@ -536,19 +536,6 @@ async function publicTree(request: Request): Promise<Response> {
   return json({ member: publicView(who), state: states.get(who.id) })
 }
 
-// /api/p/tree/u/<handle> — the link and QR code on share cards.
-function publicPage(request: Request): Response {
-  const url = new URL(request.url)
-  const handle = decodeURIComponent(url.pathname.split('/').pop() ?? '')
-  if (!handle) return notFound()
-  return Response.redirect(
-    new URL(
-      `/tree/embed.html?u=${encodeURIComponent(handle)}`,
-      originOf(request)
-    ),
-    302
-  )
-}
 
 const treeServer: PluginServerModule = {
   actions: {
@@ -559,7 +546,6 @@ const treeServer: PluginServerModule = {
   routes: {
     config: { GET: appConfig },
     public: { GET: publicTree },
-    'u/*': { GET: publicPage },
     me: {
       GET: appRoute(async ({ db, who, workspaces }, r) => ({
         ...(await mine(db, who, originOf(r))),
