@@ -47,28 +47,110 @@
     HALF = (N * C) / 2
   const std = (o) =>
     new T.MeshStandardMaterial(Object.assign({ flatShading: true }, o))
+  // Wind: leaves and grass sway in the vertex shader (no per-frame CPU work).
+  const wind = { value: 0 }
+  const sway = (mat, amp) => {
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = wind
+      sh.vertexShader = ('uniform float uTime;\n' + sh.vertexShader).replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          float ph = instanceMatrix[3].x * 2.1 + instanceMatrix[3].z * 1.7 + instanceMatrix[3].y;
+          transformed.x += sin(uTime * 1.6 + ph) * ${amp.toFixed(3)} * position.y;
+          transformed.z += cos(uTime * 1.2 + ph) * ${(amp * 0.7).toFixed(3)} * position.y;
+        #endif`
+      )
+    }
+    return mat
+  }
+  // Leaf card: a soft leaf silhouette with a midrib, tinted per instance.
+  const leafTex = (() => {
+    const c = document.createElement('canvas')
+    c.width = 64
+    c.height = 96
+    const g = c.getContext('2d')
+    const grad = g.createLinearGradient(0, 96, 0, 0)
+    grad.addColorStop(0, '#d9d9d9')
+    grad.addColorStop(1, '#ffffff')
+    g.fillStyle = grad
+    g.beginPath()
+    g.moveTo(32, 94)
+    g.bezierCurveTo(2, 70, 4, 22, 32, 2)
+    g.bezierCurveTo(60, 22, 62, 70, 32, 94)
+    g.fill()
+    g.strokeStyle = 'rgba(0,0,0,0.18)'
+    g.lineWidth = 2
+    g.beginPath()
+    g.moveTo(32, 92)
+    g.lineTo(32, 10)
+    g.stroke()
+    const t = new T.CanvasTexture(c)
+    t.anisotropy = 4
+    return t
+  })()
   const M = {
-    bark: std({ color: 0x7a5236, roughness: 0.9 }),
-    leaf: std({ side: T.DoubleSide, roughness: 0.8 }),
-    slab: std({ color: 0xc9c1b4 }),
+    bark: std({ color: 0x8a5a3a, roughness: 0.9 }),
+    leaf: sway(
+      new T.MeshLambertMaterial({
+        map: leafTex,
+        alphaTest: 0.5,
+        side: T.DoubleSide
+      }),
+      0.09
+    ),
+    soil: std({ color: 0x7b5638 }),
+    soilDark: std({ color: 0x5e412b }),
     tile: std({}),
-    grass: std({}),
+    grass: sway(
+      new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
+      0.06
+    ),
     seed: std({ color: 0x8a5a3b }),
     sprout: std({ color: 0x7cc04a, side: T.DoubleSide }),
     stem: std({ color: 0x5fa83a }),
     center: std({ color: 0xf2b233 })
   }
+  // Tuft of five bent blades, dark at the root and light at the tip.
+  const tuftGeo = (() => {
+    const pos = [],
+      col = [],
+      R = rng(3),
+      base = new T.Color('#5c9a3a'),
+      tip = new T.Color('#c8ee7a')
+    for (let b = 0; b < 5; b++) {
+      const a = (b / 5) * 6.283 + R(),
+        r = 0.03 + R() * 0.04,
+        x = Math.cos(a) * r,
+        z = Math.sin(a) * r,
+        lean = 0.12 + R() * 0.2,
+        h = 0.7 + R() * 0.3,
+        w = 0.05,
+        px = Math.cos(a + 1.57) * w,
+        pz = Math.sin(a + 1.57) * w,
+        tx = x + Math.cos(a) * lean,
+        tz = z + Math.sin(a) * lean
+      pos.push(x - px, 0, z - pz, x + px, 0, z + pz, tx, h, tz)
+      col.push(...base.toArray(), ...base.toArray(), ...tip.toArray())
+    }
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+    g.setAttribute('color', new T.Float32BufferAttribute(col, 3))
+    g.computeVertexNormals()
+    return g
+  })()
   const G = {
-    slab: new T.BoxGeometry(N * C, 0.35, N * C),
+    soil: new T.BoxGeometry(N * C, 0.5, N * C),
     tile: new T.BoxGeometry(C, 0.12, C),
-    fruit: new T.IcosahedronGeometry(0.08, 0),
+    tuft: tuftGeo,
+    leafCard: new T.PlaneGeometry(0.2, 0.3).translate(0, 0.15, 0),
+    fruit: new T.IcosahedronGeometry(0.11, 1),
     seed: new T.SphereGeometry(0.13, 8, 6),
     petal: new T.SphereGeometry(0.06, 6, 4)
       .scale(1, 0.35, 0.6)
       .translate(0.065, 0, 0),
     stem: new T.CylinderGeometry(0.012, 0.016, 1, 4).translate(0, 0.5, 0),
     center: new T.IcosahedronGeometry(0.038, 0),
-    blade: new T.ConeGeometry(0.035, 1, 3).translate(0, 0.5, 0),
     leaf: (() => {
       const g = new T.BufferGeometry()
       g.setAttribute(
@@ -99,6 +181,9 @@
   const AUTUMN = ['#e3a63b', '#d9772e', '#cdb24a'].map((c) => new T.Color(c))
   const BROWN = new T.Color('#9b7448')
   const EVERY = { has: () => true, size: 1 }
+  const LEAF_DENSITY = 1.7, // small leaf cards, many of them: a full crown
+    TREE_SCALE = 1.25,
+    FALL = 2.7 / TREE_SCALE // fallen leaves stay on the plot
 
   // ─── One tile with one tree ─────────────────────────────────────────
   class Plot {
@@ -106,27 +191,34 @@
       this.seed = String(seed || 'tree')
       this.h = hash(this.seed)
       this.g = new T.Group()
-      const slab = new T.Mesh(G.slab, M.slab)
-      slab.position.y = -0.12 - 0.175
-      this.g.add(slab)
-      const tiles = new T.InstancedMesh(G.tile, M.tile, N * N)
-      tiles.receiveShadow = true
-      const R = rng(7),
-        pal = ['#ece6db', '#e2dbcf', '#d8d0c3', '#f0ebe3', '#d1c8ba'].map(
-          (c) => new T.Color(c)
-        )
+      // Soil block (darker underneath) topped with a grid of grass tiles and
+      // a small warm-stone plaza where the trunk stands.
+      const soil = new T.Mesh(G.soil, [
+        M.soil,
+        M.soil,
+        M.soil,
+        M.soilDark,
+        M.soil,
+        M.soil
+      ])
+      soil.position.y = -0.12 - 0.25
+      soil.receiveShadow = true
+      this.g.add(soil)
+      this.tiles = new T.InstancedMesh(G.tile, M.tile, N * N)
+      this.tiles.receiveShadow = true
+      this.tileInfo = []
+      const R = rng(7)
       let k = 0
       for (let i = 0; i < N; i++)
         for (let j = 0; j < N; j++) {
-          m4.makeTranslation(
-            -HALF + C / 2 + i * C,
-            -0.06 + R() * 0.012,
-            -HALF + C / 2 + j * C
-          )
-          tiles.setMatrixAt(k, m4)
-          tiles.setColorAt(k++, pal[(R() * 5) | 0])
+          const x = -HALF + C / 2 + i * C,
+            z = -HALF + C / 2 + j * C,
+            plaza = Math.hypot(x, z) < 1.05
+          m4.makeTranslation(x, -0.06 + R() * 0.008, z)
+          this.tiles.setMatrixAt(k++, m4)
+          this.tileInfo.push({ plaza, x, z, v: R() })
         }
-      this.g.add(tiles)
+      this.g.add(this.tiles)
 
       this.seedMesh = new T.Mesh(G.seed, M.seed)
       this.seedMesh.castShadow = true
@@ -176,6 +268,7 @@
         // First draw without the intro: everything is already grown.
         this.prevKeys = this.fPrev = EVERY
       }
+      this.paintGround()
       this.buildGrass()
       this.buildTree()
       this.buildFlowers(plant ? 6.2 : 0)
@@ -188,53 +281,74 @@
       }
     }
 
-    buildGrass() {
+    // dry = streak broken for 2+ days; winter = 13+ days away (snow).
+    season() {
       const s = this.state
+      return s.daysAway >= 13
+        ? 'winter'
+        : s.daysAway >= 4
+          ? 'autumn'
+          : s.streak === 0 && s.daysAway >= 2
+            ? 'dry'
+            : 'green'
+    }
+
+    paintGround() {
+      const se = this.season()
+      this.tileInfo.forEach((t, k) => {
+        if (se === 'winter')
+          tc.setHSL(0.58, 0.15, 0.9 + t.v * 0.06)
+        else if (t.plaza) tc.setHSL(0.08, 0.3, 0.6 + t.v * 0.06)
+        else if (se === 'green')
+          tc.setHSL(0.25 + t.v * 0.03, 0.4, 0.37 + t.v * 0.05)
+        else if (se === 'dry') tc.setHSL(0.14, 0.32, 0.55 + t.v * 0.06)
+        else tc.setHSL(0.1 + t.v * 0.03, 0.34, 0.46 + t.v * 0.06)
+        this.tiles.setColorAt(k, tc)
+      })
+      this.tiles.instanceColor.needsUpdate = true
+    }
+
+    buildGrass() {
+      const s = this.state,
+        se = this.season()
       if (this.grass) {
         this.g.remove(this.grass)
         this.grass.dispose()
       }
       const R = rng(this.h + 99)
-      const dry = s.streak === 0 && s.daysAway >= 2
-      const d = s.streak ? Math.min(1, s.streak / 21) : 0.12
+      // Streak = how lush: thick tufts along the edges, a scatter inside.
+      const d = s.streak ? 0.35 + Math.min(1, s.streak / 14) * 0.65 : 0.3
       const list = []
-      for (let i = 0; i < N; i++)
-        for (let j = 0; j < N; j++) {
-          const ring = Math.min(i, j, N - 1 - i, N - 1 - j)
-          if (ring > 1) continue
-          const n = dry
-            ? R() < 0.3
-              ? 1
-              : 0
-            : Math.round(d * (ring ? 4 : 8) * (0.5 + R()))
-          for (let b = 0; b < n; b++)
+      if (se !== 'winter')
+        for (const t of this.tileInfo) {
+          if (t.plaza) continue
+          const edge = Math.max(Math.abs(t.x), Math.abs(t.z)) > HALF - C * 1.5
+          const n = Math.round((edge ? 5 : R() < 0.25 ? 1 : 0) * d * (0.6 + R() * 0.8))
+          for (let b = 0; b < n; b++) {
+            const x = t.x + (R() - 0.5) * C * 0.9,
+              z = t.z + (R() - 0.5) * C * 0.9
             list.push({
-              x: -HALF + C / 2 + i * C + (R() - 0.5) * C,
-              z: -HALF + C / 2 + j * C + (R() - 0.5) * C,
-              h: (0.15 + R() * 0.3) * (0.6 + d * 0.6),
-              rx: (R() - 0.5) * 0.6,
-              rz: (R() - 0.5) * 0.6,
-              c: dry
-                ? new T.Color('#cdb46e')
-                : new T.Color().setHSL(
-                    0.25 + R() * 0.07,
-                    0.7,
-                    0.36 + R() * 0.18
-                  )
+              x,
+              z,
+              h: (edge ? 0.34 : 0.22) * (0.7 + R() * 0.6) * (0.75 + d * 0.4),
+              r: R() * 6.3,
+              c:
+                se === 'green'
+                  ? new T.Color().setHSL(0.24 + R() * 0.06, 0.55, 0.62 + R() * 0.2)
+                  : se === 'dry'
+                    ? new T.Color().setHSL(0.13, 0.5, 0.85)
+                    : new T.Color().setHSL(0.1 + R() * 0.04, 0.6, 0.8)
             })
+          }
         }
-      this.grass = new T.InstancedMesh(
-        G.blade,
-        M.grass,
-        Math.max(1, list.length)
-      )
+      this.grass = new T.InstancedMesh(G.tuft, M.grass, Math.max(1, list.length))
       this.grass.count = list.length
       this.grass.castShadow = true
       list.forEach((b, k) => {
         m4.compose(
           sv.set(b.x, 0, b.z),
-          new T.Quaternion().setFromEuler(new T.Euler(b.rx, 0, b.rz)),
-          new T.Vector3(1, b.h, 1)
+          new T.Quaternion().setFromEuler(new T.Euler(0, b.r, 0)),
+          new T.Vector3(b.h, b.h, b.h)
         )
         this.grass.setMatrixAt(k, m4)
         this.grass.setColorAt(k, b.c)
@@ -261,6 +375,7 @@
       const R = rng(hash(this.seed + key)),
         fresh = !this.prevKeys.has(key)
       this.keys.add(key)
+      count = Math.round(count * LEAF_DENSITY)
       for (let i = 0; i < count; i++) {
         const th = 6.283 * R(),
           ph = Math.acos(2 * R() - 1),
@@ -280,9 +395,9 @@
           s: 0.8 + R() * 0.7,
           r: R(),
           col: new T.Color().setHSL(
-            0.22 + R() * 0.07,
-            0.45 + R() * 0.2,
-            0.44 + R() * 0.15
+            0.22 + R() * 0.08,
+            0.5 + R() * 0.18,
+            0.4 + R() * 0.14
           ),
           delay: fresh ? nd + R() * 0.45 : -99
         })
@@ -405,13 +520,15 @@
       })
 
       this.leaves = new T.InstancedMesh(
-        G.leaf,
+        G.leafCard,
         M.leaf,
         Math.max(1, this.leafList.length)
       )
       this.leaves.count = this.leafList.length
       this.leaves.castShadow = true
       this.leaves.receiveShadow = true
+      this.tree.scale.setScalar(TREE_SCALE)
+      this.leaves.scale.setScalar(TREE_SCALE)
       this.g.add(this.leaves)
       this.full = this.prevKeys.size === 0
       this.prevKeys = this.keys
@@ -435,10 +552,11 @@
           L.fp =
             L.gp ||
             (L.gp = new T.Vector3(
-              Math.max(-2.8, Math.min(2.8, L.p.x * 1.2 + (L.r - 0.5))),
-              0.015,
-              Math.max(-2.8, Math.min(2.8, L.p.z * 1.2 - (L.r - 0.5)))
+              Math.max(-FALL, Math.min(FALL, L.p.x * 1.2 + (L.r - 0.5))),
+              0,
+              Math.max(-FALL, Math.min(FALL, L.p.z * 1.2 - (L.r - 0.5)))
             ))
+          L.fp.y = n >= 13 ? -0.3 : 0.015 // winter: under the snow
           L.fq =
             L.gq ||
             (L.gq = new T.Quaternion().setFromEuler(
@@ -556,7 +674,27 @@
       antialias: true,
       preserveDrawingBuffer: true
     })
-    renderer.setClearColor(0xf4efe6)
+    // Sky: a soft vertical gradient that follows the season. Part of the
+    // scene (not CSS) so share-card snapshots carry it too.
+    const skyCanvas = document.createElement('canvas')
+    skyCanvas.width = 2
+    skyCanvas.height = 256
+    const sky = new T.CanvasTexture(skyCanvas)
+    function paintSky(top, bottom) {
+      const g = skyCanvas.getContext('2d'),
+        grad = g.createLinearGradient(0, 0, 0, 256)
+      grad.addColorStop(0, top)
+      grad.addColorStop(1, bottom)
+      g.fillStyle = grad
+      g.fillRect(0, 0, 2, 256)
+      sky.needsUpdate = true
+    }
+    const SKIES = {
+      green: ['#cfe7ef', '#f7f0e2'],
+      dry: ['#ece3cf', '#f7f0e2'],
+      autumn: ['#f2d9bf', '#f8eee0'],
+      winter: ['#d5dee8', '#f2f4f6']
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = T.PCFSoftShadowMap
@@ -567,10 +705,63 @@
     el.appendChild(renderer.domElement)
     const labels = document.createElement('div')
     labels.style.cssText =
-      'position:absolute;inset:0;pointer-events:none;font:600 11px/1.25 system-ui,sans-serif;color:#2b2722'
+      'position:absolute;inset:0;pointer-events:none;font:800 11px/1.25 ui-rounded,system-ui,sans-serif;color:#1e3a2b'
     el.appendChild(labels)
 
     const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 200)
+    paintSky(...SKIES.green)
+    scene.background = sky
+
+    // Weather: a few dozen soft dots — pollen rising, leaves or snow falling.
+    const dot = (() => {
+      const c = document.createElement('canvas')
+      c.width = c.height = 32
+      const g = c.getContext('2d'),
+        grad = g.createRadialGradient(16, 16, 0, 16, 16, 16)
+      grad.addColorStop(0, 'rgba(255,255,255,1)')
+      grad.addColorStop(1, 'rgba(255,255,255,0)')
+      g.fillStyle = grad
+      g.fillRect(0, 0, 32, 32)
+      return new T.CanvasTexture(c)
+    })()
+    const WN = 46,
+      wpos = new Float32Array(WN * 3),
+      wseed = Array.from({ length: WN }, (_, i) => rng(i + 1)())
+    const wgeo = new T.BufferGeometry()
+    wgeo.setAttribute('position', new T.BufferAttribute(wpos, 3))
+    const wmat = new T.PointsMaterial({
+      map: dot,
+      size: 7,
+      sizeAttenuation: false,
+      transparent: true,
+      depthWrite: false
+    })
+    const weather = new T.Points(wgeo, wmat)
+    weather.visible = false
+    scene.add(weather)
+    let weatherKind = 'green'
+    function setWeather(kind) {
+      weatherKind = kind
+      weather.visible = kind !== 'dry'
+      wmat.color.set(
+        kind === 'winter' ? '#ffffff' : kind === 'autumn' ? '#e3913a' : '#fff6c9'
+      )
+      wmat.size = kind === 'winter' ? 6 : kind === 'autumn' ? 8 : 5
+      wmat.opacity = kind === 'green' ? 0.75 : 0.95
+    }
+    function stepWeather(now) {
+      if (!weather.visible) return
+      const fallSpeed = weatherKind === 'green' ? -0.12 : weatherKind === 'autumn' ? 0.35 : 0.25
+      for (let i = 0; i < WN; i++) {
+        const r = wseed[i],
+          span = 7,
+          y = (((r * 50 - now * fallSpeed * (0.6 + r)) % span) + span) % span
+        wpos[i * 3] = Math.sin(r * 91 + now * 0.4) * 0.4 + (r - 0.5) * 6.5
+        wpos[i * 3 + 1] = y + 0.1
+        wpos[i * 3 + 2] = Math.cos(r * 53 + now * 0.3) * 0.4 + (rng(i + 7)() - 0.5) * 6.5
+      }
+      wgeo.attributes.position.needsUpdate = true
+    }
     const controls = new T.OrbitControls(cam, renderer.domElement)
     controls.enableDamping = true
     controls.enablePan = false
@@ -648,10 +839,15 @@
       controls.autoRotateSpeed = 0.7
       aim(6)
       plots[0].set(state, !!o.plant)
+      const se = plots[0].season()
+      paintSky(...SKIES[se])
+      setWeather(se)
     }
 
     function setGarden(entries) {
       clear()
+      paintSky(...SKIES.green)
+      weather.visible = false
       const n = Math.max(1, entries.length),
         cols = Math.ceil(Math.sqrt(n)),
         gap = 7.4
@@ -673,7 +869,7 @@
                 : s.streak >= 7
                   ? '🔥'
                   : '🌱'
-        tag.innerHTML = `${(e.me ? 'You' : e.name).replace(/</g, '&lt;')} ${season}<br><span style="font-weight:500;color:#6f675c">+${s.leavesThisWeek} this week</span>`
+        tag.innerHTML = `${(e.me ? 'You' : e.name).replace(/</g, '&lt;')} ${season}<br><span style="font-weight:600;color:#7a877e">+${s.leavesThisWeek} this week</span>`
         labels.appendChild(tag)
         gardenLabels.push({
           el: tag,
@@ -698,6 +894,8 @@
     const v = new T.Vector3()
     ;(function frame() {
       const now = clock()
+      wind.value = now
+      stepWeather(now)
       for (const p of plots) p.update(now)
       controls.update()
       renderer.render(scene, cam)

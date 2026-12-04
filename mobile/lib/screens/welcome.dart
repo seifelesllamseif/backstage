@@ -52,18 +52,18 @@ class _HeroState extends State<_Hero> {
           Container(
             decoration: const BoxDecoration(
               color: Palette.card,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-              boxShadow: [BoxShadow(color: Color(0x14000000), blurRadius: 20, offset: Offset(0, -4))],
+              borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+              boxShadow: [BoxShadow(color: Color(0x161E3A2B), blurRadius: 30, offset: Offset(0, -8))],
             ),
-            padding: EdgeInsets.fromLTRB(24, 26, 24, 20 + MediaQuery.of(context).padding.bottom),
+            padding: EdgeInsets.fromLTRB(24, 28, 24, 16 + MediaQuery.of(context).padding.bottom),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(widget.title, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
-                const SizedBox(height: 6),
-                Text(widget.subtitle, style: const TextStyle(color: Palette.muted, fontSize: 15, height: 1.35)),
-                const SizedBox(height: 20),
+                Text(widget.title, style: h1),
+                const SizedBox(height: 8),
+                Text(widget.subtitle, style: body),
+                const SizedBox(height: 22),
                 widget.child,
               ],
             ),
@@ -114,10 +114,16 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
             autocorrect: false,
             textInputAction: TextInputAction.go,
             onSubmitted: (_) => _go(),
-            decoration: InputDecoration(hintText: 'yourteam.vercel.app', errorText: _error, errorMaxLines: 3),
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+            decoration: InputDecoration(
+              hintText: 'yourteam.vercel.app',
+              prefixIcon: const Icon(Icons.public_rounded, color: Palette.muted),
+              errorText: _error,
+              errorMaxLines: 3,
+            ),
           ),
-          const SizedBox(height: 12),
-          FilledButton(onPressed: _busy ? null : _go, child: Text(_busy ? 'Connecting…' : 'Continue')),
+          const SizedBox(height: 16),
+          BigButton(label: 'Continue', busy: _busy, onTap: _go),
         ],
       ),
     );
@@ -168,7 +174,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               autofillHints: const [AutofillHints.email],
               autocorrect: false,
               textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(hintText: 'Email'),
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+              decoration: const InputDecoration(
+                hintText: 'Email',
+                prefixIcon: Icon(Icons.alternate_email_rounded, color: Palette.muted),
+              ),
             ),
             const SizedBox(height: 10),
             TextField(
@@ -177,16 +187,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               autofillHints: const [AutofillHints.password],
               textInputAction: TextInputAction.go,
               onSubmitted: (_) => _go(),
-              decoration: InputDecoration(hintText: 'Password', errorText: _error, errorMaxLines: 3),
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+              decoration: InputDecoration(
+                hintText: 'Password',
+                prefixIcon: const Icon(Icons.lock_rounded, color: Palette.muted),
+                errorText: _error,
+                errorMaxLines: 3,
+              ),
             ),
-            const SizedBox(height: 12),
-            FilledButton(onPressed: _busy ? null : _go, child: Text(_busy ? 'Signing in…' : 'Sign in')),
+            const SizedBox(height: 16),
+            BigButton(label: 'Sign in', busy: _busy, onTap: _go),
             TextButton(
               onPressed: () async {
                 await Backstage.forget();
                 ref.read(workspaceProvider.notifier).set(null);
               },
-              child: const Text('Use a different workspace', style: TextStyle(color: Palette.muted)),
+              child: const Text('Use a different workspace'),
             ),
           ],
         ),

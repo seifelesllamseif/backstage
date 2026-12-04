@@ -70,13 +70,9 @@ class _ShareSheetState extends ConsumerState<_ShareSheet> {
                 await api(ref.read(workspaceProvider), 'POST', 'settings', {'isPublic': true});
                 ref.invalidate(meProvider);
               },
-              child: const Text('Add a QR to my live tree (turns on the public link)'),
+              child: const Text('Add a QR to my live tree'),
             ),
-          FilledButton.icon(
-            onPressed: _busy ? null : () => _share(me),
-            icon: const Icon(Icons.ios_share),
-            label: const Text('Share'),
-          ),
+          BigButton(label: 'Share', icon: Icons.ios_share_rounded, busy: _busy, onTap: () => _share(me)),
         ]),
       ),
     );
@@ -94,39 +90,71 @@ class ShareCard extends StatelessWidget {
     final s = me['state'] as Json;
     final skills = (s['skills'] as List).cast<Json>().take(3);
     return Container(
-      decoration: BoxDecoration(color: Palette.card, borderRadius: BorderRadius.circular(24)),
+      decoration: BoxDecoration(color: Palette.card, borderRadius: BorderRadius.circular(30)),
       clipBehavior: Clip.antiAlias,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         AspectRatio(
-          aspectRatio: 1.1,
-          child: Container(
-            color: Palette.paper,
-            child: shot == null ? const Center(child: Text('🌳', style: TextStyle(fontSize: 80))) : Image.memory(shot!, fit: BoxFit.cover),
-          ),
+          aspectRatio: 1.05,
+          child: Stack(fit: StackFit.expand, children: [
+            Container(
+              color: Palette.sky,
+              child: shot == null
+                  ? const Center(child: Text('🌳', style: TextStyle(fontSize: 80)))
+                  : Image.memory(shot!, fit: BoxFit.cover),
+            ),
+            Positioned(
+              left: 16,
+              top: 16,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.85),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Text('🌳 Grove',
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Palette.leafDark)),
+              ),
+            ),
+          ]),
         ),
         Padding(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.fromLTRB(20, 18, 18, 20),
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(me['member']['name'], style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-                Text('Level ${s['total']} · ${s['streak']}-day streak', style: const TextStyle(color: Palette.muted)),
-                const SizedBox(height: 10),
+                Text(me['member']['name'], style: h2.copyWith(fontSize: 24)),
+                const SizedBox(height: 2),
+                Text('Level ${s['total']}  ·  🔥 ${s['streak']}-day streak',
+                    style: const TextStyle(color: Palette.muted, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 12),
                 Wrap(spacing: 6, runSpacing: 6, children: [
                   for (final k in skills)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
                       decoration: BoxDecoration(
-                        color: hexColor(k['color']).withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(20),
+                        color: hexColor(k['color']).withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      child: Text('${k['name']} ${k['level']}',
-                          style: TextStyle(color: hexColor(k['color']), fontWeight: FontWeight.w700, fontSize: 12)),
+                      child: Text('${k['name']} · Lv ${k['level']}',
+                          style: TextStyle(color: shade(hexColor(k['color']), 0.08), fontWeight: FontWeight.w900, fontSize: 13)),
                     ),
                 ]),
               ]),
             ),
-            if (qr) QrImageView(data: me['publicUrl'], size: 78, padding: EdgeInsets.zero),
+            if (qr) ...[
+              const SizedBox(width: 12),
+              Column(children: [
+                QrImageView(
+                  data: me['publicUrl'],
+                  size: 76,
+                  padding: EdgeInsets.zero,
+                  eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.circle, color: Palette.ink),
+                  dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.circle, color: Palette.ink),
+                ),
+                const SizedBox(height: 4),
+                const Text('see it live', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Palette.muted)),
+              ]),
+            ],
           ]),
         ),
       ]),

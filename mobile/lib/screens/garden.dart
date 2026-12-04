@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../backstage.dart';
 import '../theme.dart';
+import 'home.dart' show tabBarSpace;
 import '../widgets/tree_view.dart';
 
 /// Everyone who opted in, side by side, ordered by growth this week. No
@@ -36,25 +37,29 @@ class _GardenTabState extends ConsumerState<GardenTab> {
         Positioned.fill(child: TreeView(controller: tree)),
         SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            padding: const EdgeInsets.fromLTRB(22, 10, 22, 0),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Team garden', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
-              Text(
-                trees.isEmpty ? '' : 'Who grew the most this week',
-                style: const TextStyle(color: Palette.muted),
-              ),
+              const Text('Team garden', style: h1),
+              const SizedBox(height: 4),
+              if (trees.isNotEmpty)
+                Text(
+                  '${trees.length} ${trees.length == 1 ? 'tree' : 'trees'} · most growth this week first',
+                  style: const TextStyle(color: Palette.muted, fontWeight: FontWeight.w800),
+                ),
             ]),
           ),
         ),
-        if (garden.isLoading && garden.value == null) const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        if (garden.isLoading && garden.value == null) const Center(child: CircularProgressIndicator.adaptive()),
         if (garden.hasError && garden.value == null)
           _Card(
+            emoji: '🥀',
             text: '${garden.error}',
             action: 'Try again',
             onTap: () => ref.invalidate(gardenProvider),
           ),
         if (me != null && !joined)
           _Card(
+            emoji: '🌳',
             text: trees.isEmpty
                 ? 'Nobody has planted here yet. Be the first: teammates see your tree and this week’s growth, never your habits.'
                 : 'Plant your tree next to theirs. Teammates see your tree and this week’s growth, never your habits.',
@@ -71,24 +76,28 @@ class _GardenTabState extends ConsumerState<GardenTab> {
 }
 
 class _Card extends StatelessWidget {
-  const _Card({required this.text, required this.action, required this.onTap});
-  final String text, action;
+  const _Card({required this.emoji, required this.text, required this.action, required this.onTap});
+  final String emoji, text, action;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Align(
         alignment: Alignment.bottomCenter,
         child: Container(
-          margin: const EdgeInsets.all(16),
-          padding: const EdgeInsets.all(18),
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, tabBarSpace + 8),
+          padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             color: Palette.card,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 20)],
+            borderRadius: BorderRadius.circular(28),
+            boxShadow: const [BoxShadow(color: Color(0x0F1E3A2B), blurRadius: 18, offset: Offset(0, 6))],
           ),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(text, style: const TextStyle(height: 1.4)),
-            const SizedBox(height: 12),
-            FilledButton(onPressed: onTap, child: Text(action)),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(emoji, style: const TextStyle(fontSize: 30)),
+              const SizedBox(width: 12),
+              Expanded(child: Text(text, style: const TextStyle(fontWeight: FontWeight.w700, height: 1.4))),
+            ]),
+            const SizedBox(height: 16),
+            BigButton(label: action, onTap: onTap),
           ]),
         ),
       );

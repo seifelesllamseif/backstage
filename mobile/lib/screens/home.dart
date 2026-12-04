@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +15,9 @@ import '../widgets/tree_view.dart';
 import 'garden.dart';
 import 'habits.dart';
 import 'share.dart';
+
+/// Room the floating tab bar takes at the bottom of every tab.
+const tabBarSpace = 104.0;
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -45,23 +49,96 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final e = next.error;
       if (e is ApiError && e.status == 401) Supabase.instance.client.auth.signOut();
     });
-    final me = ref.watch(meProvider);
-    final err = me.error;
+    final err = ref.watch(meProvider).error;
     if (err is ApiError && err.code == 'tree_disabled') return const _Blocked();
     return Scaffold(
+      extendBody: true,
       body: IndexedStack(index: _tab, children: const [TreeTab(), HabitsTab(), GardenTab()]),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) {
-          HapticFeedback.selectionClick();
+      bottomNavigationBar: _TabBar(
+        index: _tab,
+        onTap: (i) {
           setState(() => _tab = i);
           if (i == 2) ref.invalidate(gardenProvider);
         },
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.park_outlined), selectedIcon: Icon(Icons.park), label: 'Tree'),
-          NavigationDestination(icon: Icon(Icons.local_florist_outlined), selectedIcon: Icon(Icons.local_florist), label: 'Habits'),
-          NavigationDestination(icon: Icon(Icons.forest_outlined), selectedIcon: Icon(Icons.forest), label: 'Garden'),
-        ],
+      ),
+    );
+  }
+}
+
+/// Floating frosted pill instead of a full-width Material bar.
+class _TabBar extends StatelessWidget {
+  const _TabBar({required this.index, required this.onTap});
+  final int index;
+  final ValueChanged<int> onTap;
+  static const _items = [
+    (Icons.park_rounded, 'Tree'),
+    (Icons.local_florist_rounded, 'Habits'),
+    (Icons.forest_rounded, 'Garden'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, bottom > 0 ? bottom : 12),
+      child: Container(
+        height: 66,
+        padding: const EdgeInsets.all(7),
+        decoration: BoxDecoration(
+          color: Palette.card,
+          borderRadius: BorderRadius.circular(26),
+          boxShadow: const [BoxShadow(color: Color(0x241E3A2B), blurRadius: 24, offset: Offset(0, 8))],
+        ),
+        child: Row(
+          children: [
+            for (final (i, (icon, text)) in _items.indexed)
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: i == index,
+                  label: text,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      onTap(i);
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      decoration: BoxDecoration(
+                        color: i == index ? Palette.leafSoft : Colors.transparent,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(icon, size: 24, color: i == index ? Palette.leafDark : Palette.muted),
+                          AnimatedSize(
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeOutCubic,
+                            child: i == index
+                                ? Padding(
+                                    padding: const EdgeInsets.only(left: 7),
+                                    child: Text(
+                                      text,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 15,
+                                        color: Palette.leafDark,
+                                      ),
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -71,28 +148,31 @@ class _Blocked extends ConsumerWidget {
   const _Blocked();
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(28),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text('🌱', style: TextStyle(fontSize: 56), textAlign: TextAlign.center),
-                const SizedBox(height: 16),
-                const Text('Grove is off for this workspace',
-                    textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 8),
-                const Text('An admin can turn it on in Backstage → Marketplace → Grove. Your tree grows from work you already did, so nothing is lost.',
-                    textAlign: TextAlign.center, style: TextStyle(color: Palette.muted, height: 1.4)),
-                const SizedBox(height: 24),
-                FilledButton(onPressed: () => ref.invalidate(meProvider), child: const Text('Check again')),
-                TextButton(onPressed: () => signOut(ref), child: const Text('Sign out')),
-              ],
+    body: SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('🌱', style: TextStyle(fontSize: 64), textAlign: TextAlign.center),
+            const SizedBox(height: 18),
+            const Text('Grove is off for this workspace', textAlign: TextAlign.center, style: h2),
+            const SizedBox(height: 10),
+            const Text(
+              'An admin can turn it on in Backstage → Marketplace → Grove. Your tree grows from work you already did, so nothing is lost.',
+              textAlign: TextAlign.center,
+              style: body,
             ),
-          ),
+            const SizedBox(height: 28),
+            BigButton(label: 'Check again', onTap: () => ref.invalidate(meProvider)),
+            const SizedBox(height: 6),
+            TextButton(onPressed: () => signOut(ref), child: const Text('Sign out')),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }
 
 Future<void> signOut(WidgetRef ref) async {
@@ -101,14 +181,25 @@ Future<void> signOut(WidgetRef ref) async {
   ref.read(workspaceProvider.notifier).set(null);
 }
 
-String seasonLine(Json s) {
+(String, String) season(Json s) {
   final away = s['daysAway'] as int;
-  if (away >= 13) return '❄️ Winter. Ship one task to bring spring back.';
-  if (away >= 7) return '🍂 Your leaves are falling.';
-  if (away >= 4) return '🍂 Autumn. Your leaves are turning.';
-  if (away >= 2) return '💧 Thirsty. The grass is drying.';
-  if ((s['streak'] as int) >= 7) return '🔥 ${s['streak']}-day streak. Lush.';
-  return '🌱 Healthy and growing.';
+  if (away >= 13) return ('❄️', 'Winter · ship one task to bring spring back');
+  if (away >= 7) return ('🍂', 'Your leaves are falling');
+  if (away >= 4) return ('🍂', 'Autumn · your leaves are turning');
+  if (away >= 2) return ('💧', 'Thirsty · the grass is drying');
+  if ((s['streak'] as int) >= 7) return ('🔥', '${s['streak']}-day streak · lush');
+  return ('🌱', 'Healthy and growing');
+}
+
+String greeting() {
+  final h = DateTime.now().hour;
+  return h < 5
+      ? 'Up late,'
+      : h < 12
+      ? 'Good morning,'
+      : h < 18
+      ? 'Good afternoon,'
+      : 'Good evening,';
 }
 
 int leafCount(Json s) =>
@@ -146,15 +237,26 @@ class _TreeTabState extends ConsumerState<TreeTab> {
         final grew = leafCount(state) - leafCount(last);
         final levelUp = (state['total'] as int) > (last['total'] as int);
         if (grew > 0 && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            behavior: SnackBarBehavior.floating,
-            duration: Duration(seconds: levelUp ? 8 : 4),
-            content: Text(levelUp
-                ? '🌳 Level ${state['total']}! +$grew ${grew == 1 ? 'leaf' : 'leaves'} since you were last here'
-                : '🍃 +$grew ${grew == 1 ? 'leaf' : 'leaves'} since you were last here'),
-            // Milestones are the moment people want to show off.
-            action: levelUp ? SnackBarAction(label: 'Share', onPressed: () => openShare(context, me, tree)) : null,
-          ));
+          HapticFeedback.mediumImpact();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              margin: const EdgeInsets.fromLTRB(16, 0, 16, tabBarSpace),
+              duration: Duration(seconds: levelUp ? 8 : 4),
+              content: Text(
+                levelUp
+                    ? '🌳  Level ${state['total']}! +$grew ${grew == 1 ? 'leaf' : 'leaves'} since you were last here'
+                    : '🍃  +$grew ${grew == 1 ? 'leaf' : 'leaves'} since you were last here',
+              ),
+              // Milestones are the moment people want to show off.
+              action: levelUp
+                  ? SnackBarAction(
+                      label: 'Share',
+                      textColor: Palette.sun,
+                      onPressed: () => openShare(context, me, tree),
+                    )
+                  : null,
+            ),
+          );
         }
       }
     } else {
@@ -172,54 +274,79 @@ class _TreeTabState extends ConsumerState<TreeTab> {
     });
     final me = ref.watch(meProvider);
     final data = me.value;
+    final h = MediaQuery.sizeOf(context).height;
     return Stack(
       children: [
-        // Stop the scene where the sheet starts so the sheet never hides the trunk.
-        Positioned.fill(bottom: MediaQuery.sizeOf(context).height * 0.27, child: TreeView(controller: tree)),
+        // The scene stops where the sheet rests, so the trunk is never hidden.
+        Positioned.fill(
+          bottom: h * 0.3,
+          child: TreeView(controller: tree),
+        ),
         SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            padding: const EdgeInsets.fromLTRB(22, 10, 16, 0),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (data != null) _Pill(name: data['member']['name'], state: data['state']),
-                const Spacer(),
-                _RoundButton(
-                  icon: Icons.ios_share,
+                Expanded(
+                  child: data == null
+                      ? const SizedBox.shrink()
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              greeting(),
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Palette.muted),
+                            ),
+                            Text((data['member']['name'] as String).split(' ').first, style: h1),
+                            const SizedBox(height: 10),
+                            _SeasonChip(data['state']),
+                          ],
+                        ),
+                ),
+                GlassButton(
+                  icon: Icons.ios_share_rounded,
                   label: 'Share my tree',
                   onTap: data == null ? null : () => openShare(context, data, tree),
                 ),
-                const SizedBox(width: 8),
-                _RoundButton(icon: Icons.tune, label: 'Settings', onTap: data == null ? null : () => showSettings(context)),
+                const SizedBox(width: 10),
+                GlassButton(
+                  icon: Icons.tune_rounded,
+                  label: 'Settings',
+                  onTap: data == null ? null : () => showSettings(context),
+                ),
               ],
             ),
           ),
         ),
         DraggableScrollableSheet(
-          initialChildSize: 0.3,
-          minChildSize: 0.14,
-          maxChildSize: 0.86,
+          initialChildSize: 0.36,
+          minChildSize: 0.24,
+          maxChildSize: 0.9,
           snap: true,
           builder: (context, scroll) => Container(
             decoration: const BoxDecoration(
               color: Palette.card,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-              boxShadow: [BoxShadow(color: Color(0x1A000000), blurRadius: 24, offset: Offset(0, -6))],
+              borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+              boxShadow: [BoxShadow(color: Color(0x161E3A2B), blurRadius: 30, offset: Offset(0, -8))],
             ),
             child: RefreshIndicator(
+              color: Palette.leaf,
               onRefresh: () => ref.refresh(meProvider.future),
               child: ListView(
                 controller: scroll,
-                padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, tabBarSpace + 16),
                 children: [
                   Center(
                     child: Container(
-                      width: 38,
-                      height: 4,
-                      margin: const EdgeInsets.only(bottom: 14),
+                      width: 40,
+                      height: 5,
+                      margin: const EdgeInsets.only(bottom: 18),
                       decoration: BoxDecoration(color: Palette.line, borderRadius: BorderRadius.circular(4)),
                     ),
                   ),
-                  if (me.isLoading && data == null) const _Loading(),
+                  if (me.isLoading && data == null)
+                    const Padding(padding: EdgeInsets.all(30), child: CupertinoActivityIndicator()),
                   if (me.hasError && data == null) _Error(me.error!, onRetry: () => ref.invalidate(meProvider)),
                   if (data != null) ..._details(data),
                 ],
@@ -236,47 +363,138 @@ class _TreeTabState extends ConsumerState<TreeTab> {
     final skills = (s['skills'] as List).cast<Json>();
     final recent = ((s['recent'] ?? []) as List).cast<Json>();
     return [
-      Row(children: [
-        _Stat(label: 'Level', value: '${s['total']}'),
-        _Stat(label: 'Streak', value: '${s['streak']}d'),
-        _Stat(label: 'This week', value: '+${s['leavesThisWeek']}'),
-      ]),
-      const SizedBox(height: 12),
-      Text(seasonLine(s), style: const TextStyle(color: Palette.muted, fontSize: 14)),
-      const SizedBox(height: 22),
-      const _Heading('Branches'),
+      Row(
+        children: [
+          _Stat(emoji: '🌳', value: s['total'], label: 'Level', bg: Palette.leafSoft),
+          const SizedBox(width: 10),
+          _Stat(emoji: '🔥', value: s['streak'], suffix: 'd', label: 'Streak', bg: Palette.sunSoft),
+          const SizedBox(width: 10),
+          _Stat(emoji: '🍃', value: s['leavesThisWeek'], prefix: '+', label: 'This week', bg: Palette.skySoft),
+        ],
+      ),
+      const SizedBox(height: 28),
+      const Text('BRANCHES', style: label),
+      const SizedBox(height: 10),
       if (skills.isEmpty)
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 8),
-          child: Text(
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(color: Palette.paper, borderRadius: BorderRadius.circular(20)),
+          child: const Text(
             'No branches yet. Ask your lead to label tasks with skills like “Design” or “Frontend”. Every labelled task marked Done grows that branch.',
-            style: TextStyle(color: Palette.muted, height: 1.4),
+            style: body,
           ),
         ),
-      for (final k in skills) _SkillRow(k),
+      for (final k in skills) _SkillCard(k),
       if (recent.isNotEmpty) ...[
-        const SizedBox(height: 20),
-        const _Heading('Recent leaves'),
+        const SizedBox(height: 22),
+        const Text('RECENT LEAVES', style: label),
+        const SizedBox(height: 6),
         for (final t in recent.take(8))
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            leading: const Text('🍃', style: TextStyle(fontSize: 18)),
-            title: Text(t['title'], maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: Text([t['ref'], t['skill']].whereType<String>().join(' · ')),
-            trailing: const Icon(Icons.open_in_new, size: 16, color: Palette.muted),
+          Pressable(
             onTap: t['ref'] == null
                 ? null
-                : () => launchUrl(Uri.parse('${me['taskUrl']}${Uri.encodeComponent(t['ref'])}'),
-                    mode: LaunchMode.externalApplication),
+                : () => launchUrl(
+                    Uri.parse('${me['taskUrl']}${Uri.encodeComponent(t['ref'])}'),
+                    mode: LaunchMode.externalApplication,
+                  ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: Palette.leafSoft, borderRadius: BorderRadius.circular(13)),
+                    child: const Text('🍃', style: TextStyle(fontSize: 18)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          t['title'],
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                        ),
+                        Text(
+                          [t['ref'], t['skill']].whereType<String>().join(' · '),
+                          style: const TextStyle(color: Palette.muted, fontWeight: FontWeight.w700, fontSize: 13),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded, color: Palette.muted),
+                ],
+              ),
+            ),
           ),
       ],
     ];
   }
 }
 
-class _SkillRow extends StatelessWidget {
-  const _SkillRow(this.k);
+class _SeasonChip extends StatelessWidget {
+  const _SeasonChip(this.state);
+  final Json state;
+  @override
+  Widget build(BuildContext context) {
+    final (emoji, text) = season(state);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 6, 14, 6),
+      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.75), borderRadius: BorderRadius.circular(20)),
+      child: Text('$emoji  $text', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+    );
+  }
+}
+
+/// Big number that counts up the first time it shows.
+class _Stat extends StatelessWidget {
+  const _Stat({
+    required this.emoji,
+    required this.value,
+    required this.label,
+    required this.bg,
+    this.prefix = '',
+    this.suffix = '',
+  });
+  final String emoji, label, prefix, suffix;
+  final int value;
+  final Color bg;
+  @override
+  Widget build(BuildContext context) => Expanded(
+    child: Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 14),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(22)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(emoji, style: const TextStyle(fontSize: 20)),
+          const SizedBox(height: 6),
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: value.toDouble()),
+            duration: const Duration(milliseconds: 900),
+            curve: Curves.easeOutCubic,
+            builder: (_, v, _) => Text(
+              '$prefix${v.round()}$suffix',
+              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, height: 1, letterSpacing: -0.5),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Palette.muted),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _SkillCard extends StatelessWidget {
+  const _SkillCard(this.k);
   final Json k;
   @override
   Widget build(BuildContext context) {
@@ -285,99 +503,86 @@ class _SkillRow extends StatelessWidget {
     final cur = level * (level + 1) ~/ 2, next = (level + 1) * (level + 2) ~/ 2;
     final p = level >= 10 ? 1.0 : (leaves - cur) / (next - cur);
     final color = hexColor(k['color']);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-          const SizedBox(width: 8),
-          Expanded(child: Text(k['name'], style: const TextStyle(fontWeight: FontWeight.w600))),
-          if (level >= 5) const Text('🍎 ', style: TextStyle(fontSize: 13)),
-          Text('Lv $level', style: const TextStyle(fontWeight: FontWeight.w700)),
-        ]),
-        const SizedBox(height: 6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(6),
-          child: LinearProgressIndicator(value: p.clamp(0, 1), minHeight: 6, color: color, backgroundColor: Palette.paper),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          level >= 10 ? '$leaves leaves · maxed' : '$leaves leaves · ${next - leaves} to Lv ${level + 1}',
-          style: const TextStyle(color: Palette.muted, fontSize: 12),
-        ),
-      ]),
+    final name = k['name'] as String;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Palette.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: Palette.line, width: 1.5),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(15)),
+            child: Text(
+              name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+              style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 22),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                    ),
+                    if (level >= 5) const Text('🍎 ', style: TextStyle(fontSize: 14)),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(10)),
+                      child: Text(
+                        'Lv $level',
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 9),
+                Stack(
+                  children: [
+                    Container(
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                    TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: p.clamp(0.04, 1)),
+                      duration: const Duration(milliseconds: 900),
+                      curve: Curves.easeOutCubic,
+                      builder: (_, v, _) => FractionallySizedBox(
+                        widthFactor: v,
+                        child: Container(
+                          height: 10,
+                          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  level >= 10
+                      ? '$leaves leaves · maxed out'
+                      : '$leaves leaves · ${next - leaves} more to Lv ${level + 1}',
+                  style: const TextStyle(color: Palette.muted, fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
-}
-
-class _Pill extends StatelessWidget {
-  const _Pill({required this.name, required this.state});
-  final String name;
-  final Json state;
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-        decoration: BoxDecoration(
-          color: Palette.card.withValues(alpha: 0.85),
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: const [BoxShadow(color: Color(0x12000000), blurRadius: 8)],
-        ),
-        child: Text.rich(TextSpan(children: [
-          TextSpan(text: name.split(' ').first, style: const TextStyle(fontWeight: FontWeight.w700)),
-          TextSpan(text: '  Lv ${state['total']}', style: const TextStyle(color: Palette.muted)),
-        ])),
-      );
-}
-
-class _RoundButton extends StatelessWidget {
-  const _RoundButton({required this.icon, required this.label, this.onTap});
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-  @override
-  Widget build(BuildContext context) => Material(
-        color: Palette.card.withValues(alpha: 0.85),
-        shape: const CircleBorder(),
-        elevation: 0,
-        child: IconButton(icon: Icon(icon, size: 20), tooltip: label, onPressed: onTap),
-      );
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.value});
-  final String label, value;
-  @override
-  Widget build(BuildContext context) => Expanded(
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 4),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(color: Palette.paper, borderRadius: BorderRadius.circular(16)),
-          child: Column(children: [
-            Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-            Text(label, style: const TextStyle(color: Palette.muted, fontSize: 12)),
-          ]),
-        ),
-      );
-}
-
-class _Heading extends StatelessWidget {
-  const _Heading(this.text);
-  final String text;
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 4),
-        child: Text(text.toUpperCase(),
-            style: const TextStyle(fontSize: 11, letterSpacing: 1.1, color: Palette.muted, fontWeight: FontWeight.w700)),
-      );
-}
-
-class _Loading extends StatelessWidget {
-  const _Loading();
-  @override
-  Widget build(BuildContext context) => const Padding(
-        padding: EdgeInsets.all(24),
-        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-      );
 }
 
 class _Error extends StatelessWidget {
@@ -386,28 +591,32 @@ class _Error extends StatelessWidget {
   final VoidCallback onRetry;
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        child: Column(children: [
-          Text('$error', textAlign: TextAlign.center, style: const TextStyle(color: Palette.muted)),
-          TextButton(onPressed: onRetry, child: const Text('Try again')),
-        ]),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 16),
+    child: Column(
+      children: [
+        const Text('🥀', style: TextStyle(fontSize: 36)),
+        const SizedBox(height: 8),
+        Text('$error', textAlign: TextAlign.center, style: body),
+        TextButton(onPressed: onRetry, child: const Text('Try again')),
+      ],
+    ),
+  );
 }
 
 // ─── Settings ──────────────────────────────────────────────────────────
 
 void showSettings(BuildContext context) => showModalBottomSheet(
-      context: context,
-      backgroundColor: Palette.card,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (_) => const _Settings(),
-    );
+  context: context,
+  backgroundColor: Palette.paper,
+  isScrollControlled: true,
+  builder: (_) => const _Settings(),
+);
 
 class _Settings extends ConsumerWidget {
   const _Settings();
 
   Future<void> _save(WidgetRef ref, BuildContext context, Json patch) async {
+    HapticFeedback.selectionClick();
     try {
       await api(ref.read(workspaceProvider), 'POST', 'settings', patch);
       ref.invalidate(meProvider);
@@ -424,68 +633,175 @@ class _Settings extends ConsumerWidget {
     final settings = me['settings'] as Json;
     final workspaces = ((me['workspaces'] ?? []) as List).cast<Json>();
     final current = me['workspace']?['id'];
+    final name = me['member']['name'] as String;
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(me['member']['name'], style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-          Text(ref.watch(workspaceProvider)!.origin, style: const TextStyle(color: Palette.muted)),
-          const SizedBox(height: 12),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Plant my tree in the team garden'),
-            subtitle: const Text('Teammates see your tree and this week’s growth. Never your habits.'),
-            value: settings['inGarden'] == true,
-            onChanged: (v) => _save(ref, context, {'inGarden': v}),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Public link'),
-            subtitle: Text(me['publicUrl'] == null
-                ? 'Set a profile handle on the website first.'
-                : 'Anyone with the link sees your skills. Used by share cards.'),
-            value: settings['isPublic'] == true,
-            onChanged: me['publicUrl'] == null ? null : (v) => _save(ref, context, {'isPublic': v}),
-          ),
-          const _ReminderSwitch(),
-          if (workspaces.length > 1) ...[
-            const SizedBox(height: 8),
-            const Text('Workspace', style: TextStyle(fontWeight: FontWeight.w700)),
-            for (final w in workspaces)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(w['name']),
-                trailing: w['id'] == current ? const Icon(Icons.check, color: Palette.leaf) : null,
-                onTap: () async {
-                  await Backstage.setCompanyId(w['id']);
-                  ref.invalidate(meProvider);
-                  ref.invalidate(gardenProvider);
-                  if (context.mounted) Navigator.pop(context);
-                },
+        padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 26,
+                  backgroundColor: Palette.leaf,
+                  child: Text(
+                    name.characters.first.toUpperCase(),
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 22),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name, style: h2),
+                      Text(
+                        Uri.parse(ref.watch(workspaceProvider)!.origin).host,
+                        style: const TextStyle(color: Palette.muted, fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            _Group(
+              children: [
+                _Toggle(
+                  icon: '🌳',
+                  title: 'Plant my tree in the garden',
+                  subtitle: 'Teammates see your tree and this week’s growth. Never your habits.',
+                  value: settings['inGarden'] == true,
+                  onChanged: (v) => _save(ref, context, {'inGarden': v}),
+                ),
+                _Toggle(
+                  icon: '🔗',
+                  title: 'Public link',
+                  subtitle: me['publicUrl'] == null
+                      ? 'Set a profile handle on the website first.'
+                      : 'Anyone with the link sees your skills. Used by share cards.',
+                  value: settings['isPublic'] == true,
+                  onChanged: me['publicUrl'] == null ? null : (v) => _save(ref, context, {'isPublic': v}),
+                ),
+                const _ReminderToggle(),
+              ],
+            ),
+            if (workspaces.length > 1) ...[
+              const SizedBox(height: 18),
+              const Padding(
+                padding: EdgeInsets.only(left: 6, bottom: 8),
+                child: Text('WORKSPACE', style: label),
               ),
+              _Group(
+                children: [
+                  for (final w in workspaces)
+                    Pressable(
+                      onTap: () async {
+                        await Backstage.setCompanyId(w['id']);
+                        ref.invalidate(meProvider);
+                        ref.invalidate(gardenProvider);
+                        if (context.mounted) Navigator.pop(context);
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(w['name'], style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                            ),
+                            if (w['id'] == current) const Icon(Icons.check_circle_rounded, color: Palette.leaf),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 18),
+            _Group(
+              children: [
+                Pressable(
+                  onTap: () {
+                    Navigator.pop(context);
+                    signOut(ref);
+                  },
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Text(
+                      'Sign out',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Color(0xFFD9534F), fontWeight: FontWeight.w900, fontSize: 16),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ],
-          const SizedBox(height: 8),
-          OutlinedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              signOut(ref);
-            },
-            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-            child: const Text('Sign out'),
-          ),
-        ]),
+        ),
       ),
     );
   }
 }
 
-class _ReminderSwitch extends StatefulWidget {
-  const _ReminderSwitch();
+/// iOS-style grouped section: one white card, hairlines between rows.
+class _Group extends StatelessWidget {
+  const _Group({required this.children});
+  final List<Widget> children;
   @override
-  State<_ReminderSwitch> createState() => _ReminderSwitchState();
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(color: Palette.card, borderRadius: BorderRadius.circular(20)),
+    child: Column(
+      children: [
+        for (final (i, c) in children.indexed) ...[
+          if (i > 0) const Divider(height: 1, thickness: 1, indent: 16, endIndent: 16, color: Palette.line),
+          c,
+        ],
+      ],
+    ),
+  );
 }
 
-class _ReminderSwitchState extends State<_ReminderSwitch> {
+class _Toggle extends StatelessWidget {
+  const _Toggle({required this.icon, required this.title, required this.subtitle, required this.value, this.onChanged});
+  final String icon, title, subtitle;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 13, 12, 13),
+    child: Row(
+      children: [
+        Text(icon, style: const TextStyle(fontSize: 22)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: const TextStyle(color: Palette.muted, fontWeight: FontWeight.w600, fontSize: 13, height: 1.3),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        Switch.adaptive(value: value, onChanged: onChanged, activeTrackColor: Palette.leaf),
+      ],
+    ),
+  );
+}
+
+class _ReminderToggle extends StatefulWidget {
+  const _ReminderToggle();
+  @override
+  State<_ReminderToggle> createState() => _ReminderToggleState();
+}
+
+class _ReminderToggleState extends State<_ReminderToggle> {
   bool? _on;
   @override
   void initState() {
@@ -494,16 +810,16 @@ class _ReminderSwitchState extends State<_ReminderSwitch> {
   }
 
   @override
-  Widget build(BuildContext context) => SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('Tree reminders'),
-        subtitle: const Text('A nudge only when your tree starts to dry out. Never while you’re active.'),
-        value: _on ?? false,
-        onChanged: _on == null
-            ? null
-            : (v) async {
-                final granted = await Reminders.setEnabled(v);
-                setState(() => _on = granted);
-              },
-      );
+  Widget build(BuildContext context) => _Toggle(
+    icon: '🔔',
+    title: 'Tree reminders',
+    subtitle: 'A nudge only when your tree starts to dry out. Never while you’re active.',
+    value: _on ?? false,
+    onChanged: _on == null
+        ? null
+        : (v) async {
+            final granted = await Reminders.setEnabled(v);
+            setState(() => _on = granted);
+          },
+  );
 }
