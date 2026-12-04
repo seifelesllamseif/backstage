@@ -67,7 +67,11 @@ class Backstage {
       throw ApiError(0, 'unreachable', "Couldn't reach $origin. Check the address and your connection.");
     }
     if (res.statusCode == 404) {
-      throw ApiError(404, 'no_tree', 'That Backstage is running an older version without Grove. Ask an admin to update it.');
+      throw ApiError(
+        404,
+        'no_tree',
+        'That Backstage is running an older version without Grove. Ask an admin to update it.',
+      );
     }
     final Json body;
     try {
@@ -165,3 +169,27 @@ final gardenProvider = FutureProvider<Json>((ref) {
   ref.watch(authProvider);
   return api(ref.read(workspaceProvider), 'GET', 'garden');
 });
+
+/// The hosted Grove that "Start growing" signs strangers up on. Set at build
+/// time (--dart-define=GROVE_HOST=https://…); empty hides the button, so a
+/// build without it is the team-only app it always was.
+const kGroveHost = String.fromEnvironment('GROVE_HOST');
+
+/// First launch with no team: anonymous sign-in, a personal workspace, and
+/// the chosen goals as the first branches. The workspace is only handed to
+/// the app once everything exists, so Home never sees a half-made account.
+Future<Workspace> startGrowing(String name, List<String> goals) async {
+  final ws = await Backstage.connect(kGroveHost);
+  final auth = Supabase.instance.client.auth;
+  if (auth.currentSession == null) await auth.signInAnonymously();
+  final started = await Backstage.call(ws, 'POST', 'start', {'name': name});
+  await Backstage.setCompanyId(started['companyId']);
+  for (final g in goals) {
+    try {
+      await Backstage.call(ws, 'POST', 'goals', {'name': g});
+    } on ApiError catch (_) {} // a retry after a dropped connection: already there
+  }
+  return ws;
+}
+
+bool get isAnonymous => Supabase.instance.client.auth.currentUser?.isAnonymous ?? false;

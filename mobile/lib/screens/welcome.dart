@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -47,34 +48,43 @@ class _HeroState extends State<_Hero> {
   Widget build(BuildContext context) {
     return Scaffold(
       resizeToAvoidBottomInset: true,
-      body: Column(
-        children: [
-          Expanded(
-            child: OverSky(
-              tree: tree,
-              builder: (_, _) => TreeView(controller: tree),
+      // The card takes what it needs, up to two thirds (scrolling past that,
+      // e.g. with the keyboard up); the tree gets the rest.
+      body: LayoutBuilder(
+        builder: (context, box) => Column(
+          children: [
+            Expanded(
+              child: OverSky(
+                tree: tree,
+                builder: (_, _) => TreeView(controller: tree),
+              ),
             ),
-          ),
-          Container(
-            decoration: const BoxDecoration(
-              color: Palette.card,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(38)),
-              boxShadow: [BoxShadow(color: Color(0x1A15241B), blurRadius: 32, offset: Offset(0, -6))],
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: box.maxHeight * 0.66),
+              child: Container(
+                decoration: const BoxDecoration(
+                  color: Palette.card,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(38)),
+                  boxShadow: [BoxShadow(color: Color(0x1A15241B), blurRadius: 32, offset: Offset(0, -6))],
+                ),
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(24, 28, 24, 16 + MediaQuery.of(context).padding.bottom),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(widget.title, style: largeTitle.copyWith(fontSize: 30)),
+                      const SizedBox(height: 8),
+                      Text(widget.subtitle, style: body),
+                      const SizedBox(height: 20),
+                      widget.child,
+                    ],
+                  ),
+                ),
+              ),
             ),
-            padding: EdgeInsets.fromLTRB(24, 28, 24, 16 + MediaQuery.of(context).padding.bottom),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(widget.title, style: largeTitle.copyWith(fontSize: 30)),
-                const SizedBox(height: 8),
-                Text(widget.subtitle, style: body),
-                const SizedBox(height: 20),
-                widget.child,
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -90,6 +100,9 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
   final _url = TextEditingController();
   String? _error;
   bool _busy = false;
+  // Hosted builds open on "Start growing"; the team-URL form is one tap away.
+  bool _team = kGroveHost.isEmpty;
+  bool _naming = false;
 
   Future<void> _go() async {
     setState(() {
@@ -108,6 +121,21 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_team) {
+      if (_naming) return _Plant(onBack: () => setState(() => _naming = false));
+      return _Hero(
+        title: 'Grow your 2027',
+        subtitle:
+            'Every goal grows a branch, every step a leaf. Skip a week and it turns to autumn and waits for you. It never dies.',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            BigButton(label: 'Start growing', onTap: () => setState(() => _naming = true)),
+            TextButton(onPressed: () => setState(() => _team = true), child: const Text('I have a team workspace')),
+          ],
+        ),
+      );
+    }
     return _Hero(
       title: 'Grow what you ship',
       subtitle: 'Every task your team marks Done grows a branch. Connect to your team’s Backstage to plant yours.',
@@ -130,6 +158,126 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
           ),
           const SizedBox(height: 16),
           BigButton(label: 'Continue', busy: _busy, onTap: _go),
+          if (kGroveHost.isNotEmpty)
+            TextButton(onPressed: () => setState(() => _team = false), child: const Text('Grow on my own instead')),
+        ],
+      ),
+    );
+  }
+}
+
+const _suggested = ['Gym', 'Reading', 'Spanish', 'Coding', 'Guitar', 'Running', 'Drawing', 'Meditation', 'Writing'];
+
+/// Name plus up to three goals, then the seed drops. Under a minute.
+class _Plant extends ConsumerStatefulWidget {
+  const _Plant({required this.onBack});
+  final VoidCallback onBack;
+  @override
+  ConsumerState<_Plant> createState() => _PlantState();
+}
+
+class _PlantState extends ConsumerState<_Plant> {
+  final _name = TextEditingController();
+  final _own = TextEditingController();
+  final _picked = <String>[];
+  final _extra = <String>[];
+  String? _error;
+  bool _busy = false;
+
+  void _toggle(String g) => setState(() {
+    HapticFeedback.selectionClick();
+    FocusManager.instance.primaryFocus?.unfocus(); // reveal the Plant button
+    if (_picked.contains(g)) {
+      _picked.remove(g);
+    } else if (_picked.length < 3) {
+      _picked.add(g);
+    }
+  });
+
+  void _addOwn() {
+    final g = _own.text.trim();
+    if (g.isEmpty || g.length > 40) return;
+    _own.clear();
+    if (!_extra.contains(g) && !_suggested.contains(g)) setState(() => _extra.add(g));
+    if (!_picked.contains(g)) _toggle(g);
+  }
+
+  Future<void> _go() async {
+    if (_name.text.trim().isEmpty) return setState(() => _error = 'What should your tree call you?');
+    if (_picked.isEmpty) return setState(() => _error = 'Pick at least one thing to grow.');
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final ws = await startGrowing(_name.text.trim(), _picked);
+      ref.read(workspaceProvider.notifier).set(ws);
+    } on ApiError catch (e) {
+      setState(() => _error = e.message);
+    } on AuthException catch (e) {
+      setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _Hero(
+      title: 'What are you growing?',
+      subtitle: 'Pick up to three. Each one becomes a branch.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: _name,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.next,
+            style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 17),
+            decoration: const InputDecoration(
+              hintText: 'Your first name',
+              prefixIcon: Icon(CupertinoIcons.person_fill),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final g in [..._suggested, ..._extra])
+                ChoiceChip(
+                  label: Text(g),
+                  selected: _picked.contains(g),
+                  onSelected: (_) => _toggle(g),
+                  showCheckmark: false,
+                  selectedColor: Palette.leaf,
+                  labelStyle: TextStyle(
+                    color: _picked.contains(g) ? Colors.white : Palette.ink,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  side: BorderSide.none,
+                  backgroundColor: Palette.bg,
+                  shape: const StadiumBorder(),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _own,
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _addOwn(),
+            style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 16),
+            decoration: InputDecoration(
+              hintText: 'Something else',
+              prefixIcon: const Icon(CupertinoIcons.plus),
+              errorText: _error,
+              errorMaxLines: 3,
+            ),
+          ),
+          const SizedBox(height: 16),
+          BigButton(label: 'Plant my tree', busy: _busy, onTap: _go),
+          TextButton(onPressed: widget.onBack, child: const Text('Back')),
         ],
       ),
     );

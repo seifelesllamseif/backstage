@@ -383,12 +383,97 @@ class _TreeTabState extends ConsumerState<TreeTab> {
     );
   }
 
+  Future<Json?> _post(String path, Json body) async {
+    try {
+      return await api(ref.read(workspaceProvider), 'POST', path, body);
+    } on ApiError catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      return null;
+    } finally {
+      ref.invalidate(meProvider);
+    }
+  }
+
+  // One tap = one leaf. The redraw animates just the new leaf in.
+  Future<void> step(Json goal) async {
+    HapticFeedback.mediumImpact();
+    final r = await _post('steps', {'goalId': goal['id']});
+    if (r == null || !mounted) return;
+    // Rapid taps replace the toast instead of queueing one per leaf.
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, tabBarSpace),
+          content: Text('+1 leaf on ${goal['name']}'),
+          action: SnackBarAction(
+            label: 'Undo',
+            textColor: const Color(0xFF8BE39F),
+            onPressed: () => _post('steps/undo', {'stepId': r['id']}),
+          ),
+        ),
+      );
+  }
+
+  Future<void> removeGoal(Json goal) async {
+    final ok = await showAdaptiveDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog.adaptive(
+        title: Text('Remove “${goal['name']}”?'),
+        content: const Text('Its branch leaves your tree.'),
+        actions: [
+          dialogAction(ctx, 'Keep', () => Navigator.pop(ctx, false)),
+          dialogAction(ctx, 'Remove', () => Navigator.pop(ctx, true), destructive: true),
+        ],
+      ),
+    );
+    if (ok == true) await _post('goals/remove', {'goalId': goal['id']});
+  }
+
+  Future<void> _addGoal() async {
+    final name = TextEditingController();
+    final ok = await showSheet<bool>(
+      context,
+      (c) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Add a branch', style: title),
+            const SizedBox(height: 6),
+            const Text('Something you’re getting better at. Log a step each time you work on it.', style: caption),
+            const SizedBox(height: 16),
+            TextField(
+              controller: name,
+              autofocus: true,
+              maxLength: 40,
+              textCapitalization: TextCapitalization.sentences,
+              onSubmitted: (_) => Navigator.pop(c, true),
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500),
+              decoration: const InputDecoration(
+                hintText: 'Gym, Spanish, guitar…',
+                counterText: '',
+                fillColor: Palette.card,
+              ),
+            ),
+            const SizedBox(height: 16),
+            BigButton(label: 'Grow it', onTap: () => Navigator.pop(c, true)),
+          ],
+        ),
+      ),
+    );
+    if (ok == true && name.text.trim().isNotEmpty) await _post('goals', {'name': name.text.trim()});
+  }
+
   List<Widget> _details(Json me) {
     final s = me['state'] as Json;
     final skills = (s['skills'] as List).cast<Json>();
     final recent = ((s['recent'] ?? []) as List).cast<Json>();
     final streak = s['streak'] as int;
     final colorOf = {for (final k in skills) k['name']: hexColor(k['color'])};
+    final goals = ((me['goals'] ?? []) as List).cast<Json>();
+    final goalOf = {for (final g in goals) (g['name'] as String).toLowerCase(): g};
     return [
       Row(
         children: [
@@ -410,10 +495,10 @@ class _TreeTabState extends ConsumerState<TreeTab> {
               value: streak,
               unit: streak == 1 ? ' day' : ' days',
               note: streak == 0
-                  ? 'Ship a task to start one'
+                  ? 'Log a step to start one'
                   : s['daysAway'] == 0
                   ? 'Grew today'
-                  : 'Ship today to keep it',
+                  : 'Grow today to keep it',
             ),
           ),
         ],
@@ -424,20 +509,39 @@ class _TreeTabState extends ConsumerState<TreeTab> {
         padding: EdgeInsets.only(left: 4, bottom: 10),
         child: Text('Branches', style: section),
       ),
-      if (skills.isEmpty)
-        const Group(
-          children: [
-            Padding(
+      Group(
+        indent: 74,
+        children: [
+          if (skills.isEmpty && goals.isEmpty)
+            const Padding(
               padding: EdgeInsets.all(18),
               child: Text(
-                'No branches yet. Ask your lead to label tasks with skills like “Design” or “Frontend”. Every labelled task marked Done grows that branch.',
+                'No branches yet. Add something you’re getting better at and log a step each time you work on it. Tasks marked Done on your team’s board grow branches too.',
                 style: body,
               ),
             ),
-          ],
-        )
-      else
-        Group(indent: 74, children: [for (final k in skills) _SkillRow(k)]),
+          for (final k in skills) _SkillRow(k, goal: goalOf[(k['name'] as String).toLowerCase()], tab: this),
+          // A goal with no steps yet has no branch: show it at level 0.
+          for (final g in goals)
+            if (!skills.any((k) => (k['name'] as String).toLowerCase() == (g['name'] as String).toLowerCase()))
+              _SkillRow({...g, 'level': 0, 'leaves': 0}, goal: g, tab: this),
+          if (goals.length < 7)
+            Pressable(
+              scale: 0.98,
+              onTap: _addGoal,
+              child: const Padding(
+                padding: EdgeInsets.fromLTRB(16, 14, 16, 14),
+                child: Row(
+                  children: [
+                    SizedBox(width: 44, child: Icon(CupertinoIcons.plus_circle_fill, color: Palette.leaf, size: 30)),
+                    SizedBox(width: 14),
+                    Text('Add a branch', style: headline),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
       if (recent.isNotEmpty) ...[
         const SizedBox(height: 28),
         const Padding(
@@ -615,15 +719,17 @@ class _Week extends StatelessWidget {
 }
 
 class _SkillRow extends StatelessWidget {
-  const _SkillRow(this.k);
+  const _SkillRow(this.k, {this.goal, required this.tab});
   final Json k;
+  final Json? goal; // set when this branch is a goal you log steps on
+  final _TreeTabState tab;
   @override
   Widget build(BuildContext context) {
     final level = k['level'] as int, leaves = k['leaves'] as int;
     // Level L needs L(L+1)/2 tasks; the ring shows progress to the next one.
     final cur = level * (level + 1) ~/ 2, next = (level + 1) * (level + 2) ~/ 2;
     final color = hexColor(k['color']);
-    return Padding(
+    final row = Padding(
       padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
       child: Row(
         children: [
@@ -650,12 +756,31 @@ class _SkillRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text('$leaves', style: headline.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
-              const Text('leaves', style: caption),
+              Text(leaves == 1 ? 'leaf' : 'leaves', style: caption),
             ],
           ),
+          if (goal != null) ...[
+            const SizedBox(width: 12),
+            Semantics(
+              container: true, // its own control, not merged into the row
+              button: true,
+              label: 'Log a step on ${k['name']}',
+              child: Pressable(
+                scale: 0.85,
+                onTap: () => tab.step(goal!),
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(color: color.withValues(alpha: 0.14), shape: BoxShape.circle),
+                  child: Icon(CupertinoIcons.plus, color: color, size: 22),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
+    return goal == null ? row : GestureDetector(onLongPress: () => tab.removeGoal(goal!), child: row);
   }
 }
 
@@ -732,6 +857,30 @@ class _Error extends StatelessWidget {
 // ─── Settings ──────────────────────────────────────────────────────────
 
 void showSettings(BuildContext context) => showSheet(context, (_) => const _Settings());
+
+Future<void> _deleteAccount(BuildContext context, WidgetRef ref) async {
+  final ok = await showAdaptiveDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog.adaptive(
+      title: const Text('Delete your account?'),
+      content: const Text('Your tree, goals and habits are deleted for good.'),
+      actions: [
+        dialogAction(ctx, 'Keep', () => Navigator.pop(ctx, false)),
+        dialogAction(ctx, 'Delete', () => Navigator.pop(ctx, true), destructive: true),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    await api(ref.read(workspaceProvider), 'POST', 'me/delete');
+    if (context.mounted) Navigator.pop(context);
+    await Backstage.forget();
+    ref.read(workspaceProvider.notifier).set(null);
+  } on ApiError catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text(e.message)));
+  }
+}
 
 class _Settings extends ConsumerWidget {
   const _Settings();
@@ -853,23 +1002,43 @@ class _Settings extends ConsumerWidget {
           const SizedBox(height: 20),
           Group(
             children: [
-              Pressable(
-                scale: 0.98,
-                onTap: () {
-                  Navigator.pop(context);
-                  signOut(ref);
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Text(
-                    'Sign out',
-                    textAlign: TextAlign.center,
-                    style: headline.copyWith(color: Palette.red),
+              if (isAnonymous)
+                _ActionRow(
+                  icon: CupertinoIcons.cloud_upload_fill,
+                  color: Palette.leaf,
+                  title: 'Save your tree',
+                  subtitle: 'Add an email so a new phone can find it.',
+                  trailing: CupertinoIcons.chevron_right,
+                  onTap: () => _saveTree(context),
+                )
+              else
+                Pressable(
+                  scale: 0.98,
+                  onTap: () {
+                    Navigator.pop(context);
+                    signOut(ref);
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: Text(
+                      'Sign out',
+                      textAlign: TextAlign.center,
+                      style: headline.copyWith(color: Palette.red),
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
+          // Only grove-hosted accounts are personal; a team account is removed by its admin.
+          if (kGroveHost.isNotEmpty && ref.watch(workspaceProvider)?.origin == normalizeOrigin(kGroveHost)) ...[
+            const SizedBox(height: 12),
+            Center(
+              child: TextButton(
+                onPressed: () => _deleteAccount(context, ref),
+                child: Text('Delete account', style: caption.copyWith(color: Palette.red)),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -928,8 +1097,14 @@ class _ConnectAi extends StatelessWidget {
   const _ConnectAi(this.url);
   final String? url;
   @override
-  Widget build(BuildContext context) => Pressable(
-    scale: 0.98,
+  Widget build(BuildContext context) => _ActionRow(
+    icon: CupertinoIcons.sparkles,
+    color: const Color(0xFF8B5CF6),
+    title: 'Connect your AI',
+    subtitle: url == null
+        ? 'Ask an admin to install the MCP plugin on the website.'
+        : 'Tell your assistant “I went to the gym” and your tree grows. Tap to copy the connector URL.',
+    trailing: url == null ? null : CupertinoIcons.doc_on_clipboard,
     onTap: url == null
         ? null
         : () {
@@ -939,32 +1114,106 @@ class _ConnectAi extends StatelessWidget {
               const SnackBar(content: Text('Copied. Add it as a custom connector in Claude, ChatGPT or Gemini.')),
             );
           },
+  );
+}
+
+class _ActionRow extends StatelessWidget {
+  const _ActionRow({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    this.trailing,
+    this.onTap,
+  });
+  final IconData icon;
+  final Color color;
+  final String title, subtitle;
+  final IconData? trailing;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) => Pressable(
+    scale: 0.98,
+    onTap: onTap,
     child: Padding(
       padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
       child: Row(
         children: [
-          const IconTile(CupertinoIcons.sparkles, Color(0xFF8B5CF6)),
+          IconTile(icon, color),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Connect your AI', style: headline),
+                Text(title, style: headline),
                 const SizedBox(height: 2),
-                Text(
-                  url == null
-                      ? 'Ask an admin to install the MCP plugin on the website.'
-                      : 'Tell your assistant “I went to the gym” and your tree grows. Tap to copy the connector URL.',
-                  style: caption.copyWith(height: 1.3),
-                ),
+                Text(subtitle, style: caption.copyWith(height: 1.3)),
               ],
             ),
           ),
-          if (url != null) const Icon(CupertinoIcons.doc_on_clipboard, size: 20, color: Palette.muted),
+          if (trailing != null) Icon(trailing, size: 20, color: Palette.muted),
         ],
       ),
     ),
   );
+}
+
+/// Anonymous accounts live on one phone until they add an email.
+Future<void> _saveTree(BuildContext context) async {
+  final email = TextEditingController(), password = TextEditingController();
+  final ok = await showSheet<bool>(
+    context,
+    (c) => Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      child: AutofillGroup(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Save your tree', style: title),
+            const SizedBox(height: 6),
+            const Text('Add an email and password so you can sign in on a new phone.', style: caption),
+            const SizedBox(height: 16),
+            TextField(
+              controller: email,
+              autofocus: true,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              autocorrect: false,
+              decoration: const InputDecoration(hintText: 'Email', fillColor: Palette.card),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: password,
+              obscureText: true,
+              autofillHints: const [AutofillHints.newPassword],
+              decoration: const InputDecoration(hintText: 'Password (8+ characters)', fillColor: Palette.card),
+            ),
+            const SizedBox(height: 16),
+            BigButton(label: 'Save', onTap: () => Navigator.pop(c, true)),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (ok != true || !context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context);
+  final auth = Supabase.instance.client.auth;
+  try {
+    // Email first: with confirmations on, Supabase only lets a confirmed
+    // user set a password, so that half may need the emailed link first.
+    await auth.updateUser(UserAttributes(email: email.text.trim()));
+    if (password.text.length >= 8) await auth.updateUser(UserAttributes(password: password.text));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          isAnonymous ? 'Check your inbox to confirm, then your tree is saved.' : 'Saved. Your tree is safe.',
+        ),
+      ),
+    );
+  } on AuthException catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text(e.message)));
+  }
 }
 
 class _ReminderToggle extends StatefulWidget {

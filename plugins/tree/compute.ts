@@ -62,7 +62,7 @@ export type TreeState = {
 }
 
 const MAX_BRANCHES = 7
-const PALETTE = [
+export const PALETTE = [
   '#e8577a',
   '#f2a93b',
   '#5b7fe0',

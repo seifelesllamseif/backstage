@@ -28,3 +28,21 @@ export const SettingsInput = z.object({
   inGarden: z.boolean().optional(),
   isPublic: z.boolean().optional()
 })
+
+const Hex = z.string().regex(/^#[0-9a-f]{6}$/i)
+
+export const StartInput = z.object({ name: z.string().trim().min(1).max(40) })
+
+export const AddGoalInput = z.object({
+  name: z.string().trim().min(1).max(40),
+  color: Hex.optional()
+})
+
+export const RemoveGoalInput = z.object({ goalId: z.string().uuid() })
+
+export const StepInput = z.object({
+  goalId: z.string().uuid(),
+  note: z.string().trim().max(140).optional()
+})
+
+export const UndoStepInput = z.object({ stepId: z.string().uuid() })

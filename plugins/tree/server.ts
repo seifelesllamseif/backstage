@@ -9,13 +9,25 @@ import {
   type PluginContext,
   type PluginServerModule
 } from '@/lib/plugins/types'
+import { slugify } from '@/lib/slug'
 import { createAdminClient } from '@/supabase/admin'
-import { computeTree, dayKey, type DoneTask, type TreeState } from './compute'
 import {
+  computeTree,
+  dayKey,
+  PALETTE,
+  type DoneTask,
+  type TreeState
+} from './compute'
+import {
+  AddGoalInput,
   AddHabitInput,
   CheckHabitInput,
+  RemoveGoalInput,
   RemoveHabitInput,
-  SettingsInput
+  SettingsInput,
+  StartInput,
+  StepInput,
+  UndoStepInput
 } from './shared'
 
 // Grove: the server half of the phone app. Branches are derived from
@@ -97,7 +109,7 @@ async function loadStates(
   if (ids.length === 0) return out
   const since = new Date(Date.now() - LOOKBACK_DAYS * 86_400_000).toISOString()
 
-  const [tasks, doneLogs, activity, checks, habits] = await Promise.all([
+  const [tasks, doneLogs, activity, checks, habits, steps] = await Promise.all([
     fetchAll<{
       id: string
       title: string
@@ -164,7 +176,24 @@ async function loadStates(
               color: string
             }[]
           })
-      : Promise.resolve([])
+      : Promise.resolve([]),
+    fetchAll<{
+      id: string
+      member_id: string
+      note: string | null
+      done_at: string
+      tree_goals: { name: string; color: string } | null
+    }>((a, b) =>
+      db
+        .from('tree_steps')
+        .select('id, member_id, note, done_at, tree_goals!inner(name, color)')
+        .eq('company_id', companyId)
+        .in('member_id', ids)
+        // A removed goal takes its branch with it.
+        .is('tree_goals.archived_at', null)
+        .order('id')
+        .range(a, b)
+    )
   ])
 
   // Latest "moved to Done" per task; rows arrive newest first.
@@ -184,8 +213,20 @@ async function loadStates(
         doneAt: doneAt.get(t.id) ?? t.updated_at,
         skills: t.task_labels.flatMap((tl) => (tl.labels ? [tl.labels] : []))
       }))
+    const mySteps = steps.filter((st) => st.member_id === who.id)
+    // A logged step is a leaf on its goal's branch, exactly like a task.
+    for (const st of mySteps)
+      done.push({
+        id: st.id,
+        title: st.note || st.tree_goals!.name,
+        ref: null,
+        doneAt: st.done_at,
+        skills: [st.tree_goals!]
+      })
     const myChecks = checks.filter((c) => c.member_id === who.id)
     const activeDays = new Set(myChecks.map((c) => c.day))
+    for (const st of mySteps)
+      activeDays.add(dayKey(new Date(st.done_at), who.timeZone))
     for (const a of activity)
       if (a.actor_id === who.id)
         activeDays.add(dayKey(new Date(a.created_at), who.timeZone))
@@ -235,14 +276,16 @@ const publicView = (w: Who) => ({
 // ─── Operations shared by the web panel and the app ─────────────────────
 
 export async function mine(db: SupabaseClient, who: Who, origin: string) {
-  const [states, settings] = await Promise.all([
+  const [states, settings, goals] = await Promise.all([
     loadStates(db, who.companyId, [who], who.id),
-    getSettings(db, who)
+    getSettings(db, who),
+    listGoals(db, who)
   ])
   return {
     member: publicView(who),
     settings,
     state: states.get(who.id)!,
+    goals,
     publicUrl: who.slug
       ? `${origin}/tree/embed.html?u=${encodeURIComponent(who.slug)}`
       : null,
@@ -281,7 +324,101 @@ export async function garden(db: SupabaseClient, who: Who) {
   }
 }
 
-export async function saveSettings(db: SupabaseClient, who: Who, payload: unknown) {
+async function listGoals(db: SupabaseClient, who: Who) {
+  const { data, error } = await db
+    .from('tree_goals')
+    .select('id, name, color')
+    .eq('company_id', who.companyId)
+    .eq('member_id', who.id)
+    .is('archived_at', null)
+    .order('created_at')
+  if (error) throw new Error(error.message)
+  return (data ?? []) as { id: string; name: string; color: string }[]
+}
+
+export async function addGoal(db: SupabaseClient, who: Who, payload: unknown) {
+  const input = AddGoalInput.parse(payload)
+  const goals = await listGoals(db, who)
+  if (goals.length >= 7)
+    throw new Error('Seven branches is the limit. Remove one first.')
+  const dup = goals.find(
+    (g) => g.name.toLowerCase() === input.name.toLowerCase()
+  )
+  if (dup) throw new Error(`You already grow “${dup.name}”.`)
+  const used = new Set(goals.map((g) => g.color))
+  const { data, error } = await db
+    .from('tree_goals')
+    .insert({
+      company_id: who.companyId,
+      member_id: who.id,
+      name: input.name,
+      color: input.color ?? PALETTE.find((c) => !used.has(c)) ?? PALETTE[0]
+    })
+    .select('id, name, color')
+    .single()
+  if (error) throw new Error(error.message)
+  return data as { id: string; name: string; color: string }
+}
+
+export async function removeGoal(
+  db: SupabaseClient,
+  who: Who,
+  payload: unknown
+) {
+  const { goalId } = RemoveGoalInput.parse(payload)
+  const { error } = await db
+    .from('tree_goals')
+    .update({ archived_at: new Date().toISOString() })
+    .eq('id', goalId)
+    .eq('company_id', who.companyId)
+    .eq('member_id', who.id)
+  if (error) throw new Error(error.message)
+  return { ok: true }
+}
+
+export async function logStep(db: SupabaseClient, who: Who, payload: unknown) {
+  const input = StepInput.parse(payload)
+  const { data: goal } = await db
+    .from('tree_goals')
+    .select('id')
+    .eq('id', input.goalId)
+    .eq('company_id', who.companyId)
+    .eq('member_id', who.id)
+    .is('archived_at', null)
+    .maybeSingle()
+  if (!goal) throw new Error('Goal not found.')
+  // ponytail: no daily cap; add one if people farm leaves.
+  const { data, error } = await db
+    .from('tree_steps')
+    .insert({
+      goal_id: input.goalId,
+      company_id: who.companyId,
+      member_id: who.id,
+      note: input.note || null
+    })
+    .select('id')
+    .single()
+  if (error) throw new Error(error.message)
+  return { id: data.id as string }
+}
+
+export async function undoStep(db: SupabaseClient, who: Who, payload: unknown) {
+  const { stepId } = UndoStepInput.parse(payload)
+  const { error } = await db
+    .from('tree_steps')
+    .delete()
+    .eq('id', stepId)
+    .eq('company_id', who.companyId)
+    .eq('member_id', who.id)
+  if (error) throw new Error(error.message)
+  return { ok: true }
+}
+
+export async function saveSettings(
+  db: SupabaseClient,
+  who: Who,
+  payload: unknown
+) {
   const input = SettingsInput.parse(payload)
   const current = await getSettings(db, who)
   const next = { ...current, ...input }
@@ -317,7 +454,11 @@ export async function addHabit(db: SupabaseClient, who: Who, payload: unknown) {
   return { id: data.id as string }
 }
 
-export async function removeHabit(db: SupabaseClient, who: Who, payload: unknown) {
+export async function removeHabit(
+  db: SupabaseClient,
+  who: Who,
+  payload: unknown
+) {
   const { habitId } = RemoveHabitInput.parse(payload)
   // Archived, not deleted: old checks still count toward past streaks.
   const { error } = await db
@@ -330,7 +471,11 @@ export async function removeHabit(db: SupabaseClient, who: Who, payload: unknown
   return { ok: true }
 }
 
-export async function checkHabit(db: SupabaseClient, who: Who, payload: unknown) {
+export async function checkHabit(
+  db: SupabaseClient,
+  who: Who,
+  payload: unknown
+) {
   const input = CheckHabitInput.parse(payload)
   // Today or yesterday only (in the member's zone, with a day of slack for
   // a phone in another zone): no back-filling a month of flowers.
@@ -351,17 +496,15 @@ export async function checkHabit(db: SupabaseClient, who: Who, payload: unknown)
   if (!habit) throw new Error('Habit not found.')
 
   const res = input.done
-    ? await db
-        .from('tree_habit_checks')
-        .upsert(
-          {
-            habit_id: input.habitId,
-            company_id: who.companyId,
-            member_id: who.id,
-            day: input.day
-          },
-          { onConflict: 'habit_id,day', ignoreDuplicates: true }
-        )
+    ? await db.from('tree_habit_checks').upsert(
+        {
+          habit_id: input.habitId,
+          company_id: who.companyId,
+          member_id: who.id,
+          day: input.day
+        },
+        { onConflict: 'habit_id,day', ignoreDuplicates: true }
+      )
     : await db
         .from('tree_habit_checks')
         .delete()
@@ -412,7 +555,7 @@ type Authed = {
   workspaces: { id: string; name: string }[]
 }
 
-async function authenticate(request: Request): Promise<Authed | Response> {
+async function userId(request: Request): Promise<string | Response> {
   const token = /^Bearer\s+(.+)$/i.exec(
     request.headers.get('authorization') ?? ''
   )?.[1]
@@ -421,6 +564,12 @@ async function authenticate(request: Request): Promise<Authed | Response> {
   const sub = data?.claims?.sub
   if (error || typeof sub !== 'string')
     return fail(401, 'unauthorized', 'Your session expired. Sign in again.')
+  return sub
+}
+
+async function authenticate(request: Request): Promise<Authed | Response> {
+  const sub = await userId(request)
+  if (sub instanceof Response) return sub
 
   const db = admin()
   const { data: rows, error: lookupError } = await db
@@ -498,13 +647,104 @@ const body = async (r: Request) => r.json().catch(() => ({}))
 
 // Public: the app needs these to sign in before it has any token. Both are
 // already public (they ship in every page of the website).
+// A team's own Backstage is invite-only. The hosted Grove sets this so a
+// stranger's first launch can create their own one-person workspace.
+const openSignup = () => process.env.GROVE_OPEN_SIGNUP === '1'
+
 function appConfig(): Response {
   return json({
     name: config.appName,
     supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
     supabaseAnonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    openSignup: openSignup(),
     api: 1
   })
+}
+
+// First launch on the hosted Grove: the app has signed in (anonymously, or
+// with an account) and gets a personal workspace with Grove and the MCP
+// connector on. Idempotent: a user who already belongs somewhere is done.
+async function start(request: Request): Promise<Response> {
+  if (!openSignup())
+    return fail(403, 'closed', 'This Backstage is invite-only.')
+  const sub = await userId(request)
+  if (sub instanceof Response) return sub
+  const parsed = StartInput.safeParse(await body(request))
+  if (!parsed.success) return fail(400, 'bad_request', 'Tell us your name.')
+  const { name } = parsed.data
+  const db = admin()
+  const { data: existing } = await db
+    .from('team_members')
+    .select('company_id')
+    .eq('user_id', sub)
+    .limit(1)
+    .maybeSingle()
+  if (existing) return json({ companyId: existing.company_id })
+
+  const { data: user } = await db.auth.admin.getUserById(sub)
+  // Handles are public (share links), so make them unique across the
+  // whole install rather than per workspace.
+  const handle = `${slugify(name)}-${crypto.randomUUID().slice(0, 6)}`
+  const { data: company, error } = await db
+    .from('companies')
+    .insert({
+      name: `${name}'s grove`,
+      slug: handle,
+      enabled_features: [pluginFeatureKey('tree'), pluginFeatureKey('mcp')]
+    })
+    .select('id')
+    .single()
+  if (error) return fail(500, 'server_error', error.message)
+  const { error: memberError } = await db.from('team_members').insert({
+    id: sub,
+    user_id: sub,
+    company_id: company.id,
+    // Anonymous users have no email yet; the column is required.
+    email: user?.user?.email || `${sub}@grove.invalid`,
+    full_name: name,
+    access_tier: 'admin',
+    slug: handle
+  })
+  if (memberError) {
+    await db.from('companies').delete().eq('id', company.id)
+    return fail(500, 'server_error', memberError.message)
+  }
+  await db.from('companies').update({ owner_id: sub }).eq('id', company.id)
+  return json({ companyId: company.id })
+}
+
+// Apple requires in-app deletion for accounts made in the app. Only a
+// personal workspace made by start (open signup, you are its only member)
+// goes with you. Anywhere else, a one-admin team Backstage would lose its
+// whole company, so accounts there are removed by an admin on the website.
+async function deleteAccount({ db, who }: Authed, request: Request) {
+  if (!openSignup())
+    throw new Error('Ask your workspace admin to remove your account.')
+  const sub = await userId(request)
+  if (sub instanceof Response) throw new Error('Sign in first.')
+  const { count } = await db
+    .from('team_members')
+    .select('id', { count: 'exact', head: true })
+    .eq('company_id', who.companyId)
+  if ((count ?? 0) > 1)
+    throw new Error(
+      'This account belongs to a team workspace. Ask an admin to remove you on the website.'
+    )
+  for (const t of [
+    'tree_steps',
+    'tree_goals',
+    'tree_habit_checks',
+    'tree_habits',
+    'tree_members',
+    'activity_logs'
+  ]) {
+    const { error } = await db.from(t).delete().eq('company_id', who.companyId)
+    if (error) throw new Error(error.message)
+  }
+  const { error } = await db.from('companies').delete().eq('id', who.companyId)
+  if (error) throw new Error(error.message)
+  await db.auth.admin.deleteUser(sub)
+  return { ok: true }
 }
 
 // Public tree: skills only, never habits, and only for members who opted in.
@@ -512,35 +752,41 @@ async function publicTree(request: Request): Promise<Response> {
   const handle = new URL(request.url).searchParams.get('handle')
   if (!handle) return notFound()
   const db = admin()
-  const { data: row } = await db
+  // Slugs are only unique per workspace, so two installs' "sam" can share
+  // a handle: take the one who made their tree public.
+  const { data: rows } = await db
     .from('team_members')
     .select(MEMBER_COLS)
     .eq('slug', handle)
     .neq('activity_status', 'left')
+  const found = (rows ?? []) as MemberRow[]
+  if (found.length === 0) return notFound()
+  const { data: pub } = await db
+    .from('tree_members')
+    .select('member_id')
+    .in(
+      'member_id',
+      found.map((r) => r.id)
+    )
+    .eq('is_public', true)
     .limit(1)
-    .maybeSingle()
+  const row = found.find((r) => r.id === pub?.[0]?.member_id)
   if (!row) return notFound()
-  const who = toWho(row as MemberRow)
-  const [{ data: s }, enabled] = await Promise.all([
-    db
-      .from('tree_members')
-      .select('is_public')
-      .eq('member_id', who.id)
-      .eq('company_id', who.companyId)
-      .maybeSingle(),
-    isFeatureEnabledForCompany(who.companyId, pluginFeatureKey('tree'))
-  ])
-  if (!enabled || !s?.is_public) return notFound()
+  const who = toWho(row)
+  if (
+    !(await isFeatureEnabledForCompany(who.companyId, pluginFeatureKey('tree')))
+  )
+    return notFound()
   const states = await loadStates(db, who.companyId, [who], null)
   return json({ member: publicView(who), state: states.get(who.id) })
 }
-
 
 const treeServer: PluginServerModule = {
   actions: {
     mine: (ctx) => mine(ctx.admin, whoFromMember(ctx.member), config.appUrl),
     garden: (ctx) => garden(ctx.admin, whoFromMember(ctx.member)),
-    saveSettings: (ctx, p) => saveSettings(ctx.admin, whoFromMember(ctx.member), p)
+    saveSettings: (ctx, p) =>
+      saveSettings(ctx.admin, whoFromMember(ctx.member), p)
   },
   routes: {
     config: { GET: appConfig },
@@ -578,7 +824,23 @@ const treeServer: PluginServerModule = {
       POST: appRoute(async ({ db, who }, r) =>
         checkHabit(db, who, await body(r))
       )
-    }
+    },
+    goals: {
+      POST: appRoute(async ({ db, who }, r) => addGoal(db, who, await body(r)))
+    },
+    'goals/remove': {
+      POST: appRoute(async ({ db, who }, r) =>
+        removeGoal(db, who, await body(r))
+      )
+    },
+    steps: {
+      POST: appRoute(async ({ db, who }, r) => logStep(db, who, await body(r)))
+    },
+    'steps/undo': {
+      POST: appRoute(async ({ db, who }, r) => undoStep(db, who, await body(r)))
+    },
+    start: { POST: start },
+    'me/delete': { POST: appRoute(deleteAccount) }
   }
 }
 

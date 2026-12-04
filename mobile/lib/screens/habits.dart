@@ -121,8 +121,8 @@ class _HabitsTabState extends ConsumerState<HabitsTab> {
           title: Text('Remove “${f['name']}”?'),
           content: const Text('The flower leaves your tree. Your past ticks are kept.'),
           actions: [
-            _action(ctx, 'Keep', () => Navigator.pop(ctx, false)),
-            _action(ctx, 'Remove', () => Navigator.pop(ctx, true), destructive: true),
+            dialogAction(ctx, 'Keep', () => Navigator.pop(ctx, false)),
+            dialogAction(ctx, 'Remove', () => Navigator.pop(ctx, true), destructive: true),
           ],
         ),
       ),
@@ -263,7 +263,7 @@ class _HabitsTabState extends ConsumerState<HabitsTab> {
   }
 }
 
-Widget _action(BuildContext context, String text, VoidCallback onPressed, {bool destructive = false}) =>
+Widget dialogAction(BuildContext context, String text, VoidCallback onPressed, {bool destructive = false}) =>
     Theme.of(context).platform == TargetPlatform.iOS
     ? CupertinoDialogAction(isDestructiveAction: destructive, onPressed: onPressed, child: Text(text))
     : TextButton(
