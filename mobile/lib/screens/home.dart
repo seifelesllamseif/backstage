@@ -83,12 +83,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
-/// Floating black dock with plain text tabs: the tab bar on every platform.
+/// Floating black dock, icon over label: the tab bar on every platform.
 class _Dock extends StatelessWidget {
   const _Dock({required this.index, required this.onTap});
   final int index;
   final ValueChanged<int> onTap;
-  static const _items = ['Tree', 'Habits', 'Garden'];
+  static const _items = [
+    (Icons.park_outlined, Icons.park_rounded, 'Tree'),
+    (Icons.local_florist_outlined, Icons.local_florist_rounded, 'Habits'),
+    (Icons.forest_outlined, Icons.forest_rounded, 'Garden'),
+  ];
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -105,7 +109,7 @@ class _Dock extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            for (final (i, text) in _items.indexed)
+            for (final (i, (icon, active, text)) in _items.indexed)
               Semantics(
                 button: true,
                 selected: i == index,
@@ -113,16 +117,25 @@ class _Dock extends StatelessWidget {
                   onTap: () => onTap(i),
                   scale: 0.92,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-                    child: AnimatedDefaultTextStyle(
-                      duration: const Duration(milliseconds: 200),
-                      style: TextStyle(
-                        color: i == index ? Colors.white : const Color(0xFF777777),
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.2,
-                      ),
-                      child: Text(text),
+                    padding: const EdgeInsets.fromLTRB(18, 10, 18, 9),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          i == index ? active : icon,
+                          size: 24,
+                          color: i == index ? Colors.white : const Color(0xFF777777),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          text,
+                          style: TextStyle(
+                            color: i == index ? Colors.white : const Color(0xFF777777),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
