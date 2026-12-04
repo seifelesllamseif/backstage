@@ -1,4 +1,4 @@
-# Skill Tree (phone app)
+# Grove (phone app)
 
 A companion app for Backstage. Every task your team marks **Done** grows a
 branch on your 3D tree, one branch per label (skill). Habits are private
@@ -13,9 +13,9 @@ is baked in.
 
 1. Deploy a Backstage that includes the `tree` plugin (`plugins/tree`).
    Its migration (`plugins/tree/migrations`) runs during `pnpm build`.
-2. Admin: **Marketplace → Skill Tree → Install**.
+2. Admin: **Marketplace → Grove → Install**.
 3. Tell the team to get the app and sign in with the address shown in the
-   Skill Tree panel on the website.
+   Grove panel on the website.
 
 Branches come from task labels. Label tasks "Design", "Frontend" and so on,
 and every labelled task marked Done grows that branch. Unlabelled work still
@@ -40,7 +40,7 @@ builds need https, which every real deployment has.
 
 **iOS (TestFlight)**
 
-1. In App Store Connect, create the app with bundle ID `app.backstage.tree`.
+1. In App Store Connect, create the app with bundle ID `app.backstage.grove`.
 2. In Xcode, open `ios/Runner.xcworkspace` and set your team under
    Runner → Signing & Capabilities.
 3. Run `flutter build ipa`, then upload `build/ios/ipa/*.ipa` with Transporter
@@ -77,7 +77,7 @@ Store accounts are needed: Apple Developer ($99/yr) and Google Play
 
 ### Listing
 
-- **Name:** Skill Tree for Backstage
+- **Name:** Grove: grow what you ship
 - **Subtitle (iOS, 30 chars):** Grow a tree from shipped work
 - **Short description (Play, 80 chars):** Every task you ship grows a branch. Watch your skills grow into a 3D tree.
 - **Description:**
@@ -95,7 +95,7 @@ Store accounts are needed: Apple Developer ($99/yr) and Google Play
   >   dies. One shipped task brings spring back.
   > • Share cards: show off your tree with a QR to the live version
   >
-  > Skill Tree connects to your team's Backstage workspace. You need a
+  > Grove connects to your team's Backstage workspace. You need a
   > Backstage account to sign in.
 
 - **Category:** Productivity

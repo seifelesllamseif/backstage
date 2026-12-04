@@ -18,7 +18,7 @@ import {
   SettingsInput
 } from './shared'
 
-// Skill Tree: the server half of the phone app. Branches are derived from
+// Grove: the server half of the phone app. Branches are derived from
 // tasks a lead/admin marked Done (that move is the approval step, see
 // supabase/dashboard/mutations.ts), grouped by their labels. Two surfaces:
 //   actions  — the web panel, session-authenticated by invokePluginAction
@@ -462,7 +462,7 @@ async function authenticate(request: Request): Promise<Authed | Response> {
     return fail(
       404,
       'tree_disabled',
-      'Skill Tree is off for this workspace. An admin can turn it on in Marketplace.'
+      'Grove is off for this workspace. An admin can turn it on in Marketplace.'
     )
   }
   return {

@@ -67,7 +67,7 @@ class Backstage {
       throw ApiError(0, 'unreachable', "Couldn't reach $origin. Check the address and your connection.");
     }
     if (res.statusCode == 404) {
-      throw ApiError(404, 'no_tree', 'That Backstage is running an older version without the Skill Tree. Ask an admin to update it.');
+      throw ApiError(404, 'no_tree', 'That Backstage is running an older version without Grove. Ask an admin to update it.');
     }
     final Json body;
     try {

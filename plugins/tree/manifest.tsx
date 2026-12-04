@@ -4,7 +4,7 @@ import type { PluginManifest } from '@/lib/plugins/types'
 
 const tree: PluginManifest = {
   id: 'tree',
-  name: 'Skill Tree',
+  name: 'Grove',
   description: 'A 3D tree per person that grows from the work they ship.',
   longDescription:
     'Every label is a skill and every task a lead marks Done grows that ' +
@@ -16,7 +16,7 @@ const tree: PluginManifest = {
   author: 'Backstage',
   group: 'Team',
   icon: Sprout,
-  nav: { label: 'Skill Tree', hint: 'Your skills, grown from shipped work.' },
+  nav: { label: 'Grove', hint: 'Your skills, grown from shipped work.' },
   Panel: dynamic(() => import('./Panel')),
   presets: ['team', 'full']
 }

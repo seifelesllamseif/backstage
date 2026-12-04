@@ -44,12 +44,12 @@ class _ShareSheetState extends ConsumerState<_ShareSheet> {
       final boundary = _card.currentContext!.findRenderObject() as RenderRepaintBoundary;
       final image = await boundary.toImage(pixelRatio: 3);
       final png = await image.toByteData(format: ui.ImageByteFormat.png);
-      final file = File('${(await getTemporaryDirectory()).path}/skill-tree.png');
+      final file = File('${(await getTemporaryDirectory()).path}/grove.png');
       await file.writeAsBytes(png!.buffer.asUint8List());
       final url = me['settings']['isPublic'] == true ? me['publicUrl'] : null;
       await SharePlus.instance.share(ShareParams(
         files: [XFile(file.path, mimeType: 'image/png')],
-        text: url == null ? 'My skill tree' : 'My skill tree: $url',
+        text: url == null ? 'My tree on Grove' : 'My tree on Grove: $url',
         sharePositionOrigin: const Rect.fromLTWH(0, 0, 1, 1),
       ));
     } finally {

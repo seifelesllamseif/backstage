@@ -1,4 +1,4 @@
-/* Backstage Skill Tree renderer.
+/* Grove tree renderer (Backstage).
  *
  * One file, three hosts: the web panel (iframe), public share pages
  * (embed.html?u=<handle>) and the Flutter app (bundled copy, WebView).

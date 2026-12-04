@@ -80,10 +80,10 @@ class _Blocked extends ConsumerWidget {
               children: [
                 const Text('🌱', style: TextStyle(fontSize: 56), textAlign: TextAlign.center),
                 const SizedBox(height: 16),
-                const Text('Skill Tree is off for this workspace',
+                const Text('Grove is off for this workspace',
                     textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
-                const Text('An admin can turn it on in Backstage → Marketplace → Skill Tree. Your tree grows from work you already did, so nothing is lost.',
+                const Text('An admin can turn it on in Backstage → Marketplace → Grove. Your tree grows from work you already did, so nothing is lost.',
                     textAlign: TextAlign.center, style: TextStyle(color: Palette.muted, height: 1.4)),
                 const SizedBox(height: 24),
                 FilledButton(onPressed: () => ref.invalidate(meProvider), child: const Text('Check again')),

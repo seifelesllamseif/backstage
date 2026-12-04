@@ -28,7 +28,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.backstage.tree"
+        applicationId = "app.backstage.grove"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

@@ -62,7 +62,7 @@ function TreeFrame({
     <iframe
       ref={ref}
       src="/tree/embed.html"
-      title="Skill tree"
+      title="Grove"
       className="h-[460px] w-full rounded-xl border-0"
     />
   )
@@ -106,7 +106,7 @@ export default function TreePanel() {
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">Skill Tree</h2>
+          <h2 className="text-lg font-semibold">Grove</h2>
           <p className="text-muted-foreground text-sm">
             Every label is a branch. Tasks a lead marks Done grow it.
           </p>
@@ -177,7 +177,7 @@ export default function TreePanel() {
             )}
           </div>
           <div className="rounded-lg border p-4 text-sm">
-            <b>Get the phone app.</b>{' '}
+            <b>Get Grove on your phone.</b>{' '}
             <span className="text-muted-foreground">
               Habit flowers, the garden and share cards live there. Sign in with
               this address:

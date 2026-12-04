@@ -12,7 +12,7 @@ self-host template.
 interactive, in-browser data) ·
 **[Plugin marketplace](https://backstage-marketplace.vercel.app)**
 
-**Skill Tree phone app.** Shipped tasks grow a 3D tree, plus private habits
+**Grove, the phone app.** Shipped tasks grow a 3D tree, plus private habits
 and a team garden. Works with any self-hosted copy; see [mobile/](mobile/README.md).
 
 ![Sprint board hero](screenshots/board.png)

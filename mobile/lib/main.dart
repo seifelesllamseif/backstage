@@ -21,7 +21,7 @@ class App extends StatelessWidget {
   const App({super.key});
   @override
   Widget build(BuildContext context) =>
-      MaterialApp(title: 'Skill Tree', debugShowCheckedModeBanner: false, theme: buildTheme(), home: const Gate());
+      MaterialApp(title: 'Grove', debugShowCheckedModeBanner: false, theme: buildTheme(), home: const Gate());
 }
 
 /// Connect → sign in → your tree. No router: three states, one switch.
