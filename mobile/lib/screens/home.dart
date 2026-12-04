@@ -328,7 +328,7 @@ class _TreeTabState extends ConsumerState<TreeTab> {
                     symbol: 'square.and.arrow.up',
                     icon: CupertinoIcons.square_arrow_up,
                     label: 'Share my tree',
-                  dark: dark,
+                    dark: dark,
                     onTap: data == null ? null : () => openShare(context, data, tree),
                   ),
                   const SizedBox(width: 10),
@@ -336,7 +336,7 @@ class _TreeTabState extends ConsumerState<TreeTab> {
                     symbol: 'gearshape',
                     icon: CupertinoIcons.gear_alt_fill,
                     label: 'Settings',
-                  dark: dark,
+                    dark: dark,
                     onTap: data == null ? null : () => showSettings(context),
                   ),
                 ],
@@ -818,6 +818,8 @@ class _Settings extends ConsumerWidget {
               const _ReminderToggle(),
             ],
           ),
+          const SizedBox(height: 20),
+          Group(children: [_ConnectAi(me['mcpUrl'] as String?)]),
           if (workspaces.length > 1) ...[
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 22, 16, 8),
@@ -916,6 +918,51 @@ class _Toggle extends StatelessWidget {
               )
             : Switch.adaptive(value: value, onChanged: onChanged, activeTrackColor: Palette.leaf),
       ],
+    ),
+  );
+}
+
+/// Copies the workspace's MCP URL: pasted into Claude, ChatGPT or Gemini as
+/// a custom connector, the assistant can read the tree and tick habits.
+class _ConnectAi extends StatelessWidget {
+  const _ConnectAi(this.url);
+  final String? url;
+  @override
+  Widget build(BuildContext context) => Pressable(
+    scale: 0.98,
+    onTap: url == null
+        ? null
+        : () {
+            Clipboard.setData(ClipboardData(text: url!));
+            HapticFeedback.selectionClick();
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Copied. Add it as a custom connector in Claude, ChatGPT or Gemini.')),
+            );
+          },
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+      child: Row(
+        children: [
+          const IconTile(CupertinoIcons.sparkles, Color(0xFF8B5CF6)),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Connect your AI', style: headline),
+                const SizedBox(height: 2),
+                Text(
+                  url == null
+                      ? 'Ask an admin to install the MCP plugin on the website.'
+                      : 'Tell your assistant “I went to the gym” and your tree grows. Tap to copy the connector URL.',
+                  style: caption.copyWith(height: 1.3),
+                ),
+              ],
+            ),
+          ),
+          if (url != null) const Icon(CupertinoIcons.doc_on_clipboard, size: 20, color: Palette.muted),
+        ],
+      ),
     ),
   );
 }

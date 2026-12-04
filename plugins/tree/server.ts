@@ -234,7 +234,7 @@ const publicView = (w: Who) => ({
 
 // ─── Operations shared by the web panel and the app ─────────────────────
 
-async function mine(db: SupabaseClient, who: Who, origin: string) {
+export async function mine(db: SupabaseClient, who: Who, origin: string) {
   const [states, settings] = await Promise.all([
     loadStates(db, who.companyId, [who], who.id),
     getSettings(db, who)
@@ -251,7 +251,7 @@ async function mine(db: SupabaseClient, who: Who, origin: string) {
   }
 }
 
-async function garden(db: SupabaseClient, who: Who) {
+export async function garden(db: SupabaseClient, who: Who) {
   const { data: optedIn, error } = await db
     .from('tree_members')
     .select('member_id')
@@ -281,7 +281,7 @@ async function garden(db: SupabaseClient, who: Who) {
   }
 }
 
-async function saveSettings(db: SupabaseClient, who: Who, payload: unknown) {
+export async function saveSettings(db: SupabaseClient, who: Who, payload: unknown) {
   const input = SettingsInput.parse(payload)
   const current = await getSettings(db, who)
   const next = { ...current, ...input }
@@ -298,7 +298,7 @@ async function saveSettings(db: SupabaseClient, who: Who, payload: unknown) {
   return next
 }
 
-async function addHabit(db: SupabaseClient, who: Who, payload: unknown) {
+export async function addHabit(db: SupabaseClient, who: Who, payload: unknown) {
   const input = AddHabitInput.parse(payload)
   const { count } = await db
     .from('tree_habits')
@@ -317,7 +317,7 @@ async function addHabit(db: SupabaseClient, who: Who, payload: unknown) {
   return { id: data.id as string }
 }
 
-async function removeHabit(db: SupabaseClient, who: Who, payload: unknown) {
+export async function removeHabit(db: SupabaseClient, who: Who, payload: unknown) {
   const { habitId } = RemoveHabitInput.parse(payload)
   // Archived, not deleted: old checks still count toward past streaks.
   const { error } = await db
@@ -330,7 +330,7 @@ async function removeHabit(db: SupabaseClient, who: Who, payload: unknown) {
   return { ok: true }
 }
 
-async function checkHabit(db: SupabaseClient, who: Who, payload: unknown) {
+export async function checkHabit(db: SupabaseClient, who: Who, payload: unknown) {
   const input = CheckHabitInput.parse(payload)
   // Today or yesterday only (in the member's zone, with a day of slack for
   // a phone in another zone): no back-filling a month of flowers.
@@ -374,11 +374,10 @@ async function checkHabit(db: SupabaseClient, who: Who, payload: unknown) {
 
 // ─── Web panel (session auth via invokePluginAction) ────────────────────
 
-function whoFromCtx(ctx: PluginContext): Who {
-  const m = ctx.member
+export function whoFromMember(m: PluginContext['member']): Who {
   return {
     id: m.id,
-    companyId: ctx.companyId,
+    companyId: m.companyId,
     fullName: m.fullName,
     slug: m.slug,
     avatarUrl: m.avatarUrl,
@@ -539,9 +538,9 @@ async function publicTree(request: Request): Promise<Response> {
 
 const treeServer: PluginServerModule = {
   actions: {
-    mine: (ctx) => mine(ctx.admin, whoFromCtx(ctx), config.appUrl),
-    garden: (ctx) => garden(ctx.admin, whoFromCtx(ctx)),
-    saveSettings: (ctx, p) => saveSettings(ctx.admin, whoFromCtx(ctx), p)
+    mine: (ctx) => mine(ctx.admin, whoFromMember(ctx.member), config.appUrl),
+    garden: (ctx) => garden(ctx.admin, whoFromMember(ctx.member)),
+    saveSettings: (ctx, p) => saveSettings(ctx.admin, whoFromMember(ctx.member), p)
   },
   routes: {
     config: { GET: appConfig },
@@ -549,6 +548,14 @@ const treeServer: PluginServerModule = {
     me: {
       GET: appRoute(async ({ db, who, workspaces }, r) => ({
         ...(await mine(db, who, originOf(r))),
+        // The workspace's MCP endpoint, so the app can hand it to the
+        // member's AI (Claude, ChatGPT, Gemini) in one tap.
+        mcpUrl: (await isFeatureEnabledForCompany(
+          who.companyId,
+          pluginFeatureKey('mcp')
+        ))
+          ? `${originOf(r)}/api/p/mcp/w/${who.companyId}`
+          : null,
         workspace: workspaces.find((w) => w.id === who.companyId),
         workspaces
       }))

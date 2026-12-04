@@ -12,6 +12,7 @@ import {
   getMyEmailPrefs,
   updateMyEmailPrefs
 } from '@/supabase/dashboard/emailPrefs'
+import { registerTreeTools } from '@/plugins/tree/mcp'
 
 // Tools deliberately add no new data access. Each resolves the caller through
 // getCurrentTeamMember(), which the route boundary has already pinned to a
@@ -104,6 +105,7 @@ function slim(t: DashboardTaskRow) {
 }
 
 export function registerTools(server: McpServer) {
+  registerTreeTools(server)
   const read = { readOnlyHint: true }
   const destructive = { destructiveHint: true }
 

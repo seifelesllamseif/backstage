@@ -35,6 +35,12 @@ describe('mcp tool catalogue', () => {
     expect(names).toContain('manage_links')
   })
 
+  it('can run Grove: read the tree and tick a habit', () => {
+    const names = tools.map((t) => t.name)
+    expect(names).toContain('grove_get_tree')
+    expect(names).toContain('grove_habit')
+  })
+
   it('describes every tool and declares every schema', () => {
     for (const tool of tools) {
       expect(tool.hasSchema, `${tool.name} has no inputSchema`).toBe(true)
