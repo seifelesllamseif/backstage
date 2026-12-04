@@ -588,17 +588,20 @@
 
     let plots = [],
       half = 4.6,
+      halfW = 0, // garden: minimum half-width, so a tall phone fits it sideways
       target = new T.Vector3(0, 2.6, 0),
       gardenLabels = []
 
     function frameCamera() {
       const w = el.clientWidth || 1,
         h = el.clientHeight || 1,
-        a = w / h
-      cam.left = -half * a
-      cam.right = half * a
-      cam.top = half
-      cam.bottom = -half
+        a = w / h,
+        hw = Math.max(half * a, halfW),
+        hh = hw / a
+      cam.left = -hw
+      cam.right = hw
+      cam.top = hh
+      cam.bottom = -hh
       cam.updateProjectionMatrix()
       renderer.setSize(w, h, false)
       renderer.domElement.style.width = '100%'
@@ -640,6 +643,7 @@
         o.plant = o.plant !== false
       }
       half = 4.6
+      halfW = 0
       target.set(0, 2.4, 0)
       controls.autoRotate = o.rotate !== false
       controls.autoRotateSpeed = 0.7
@@ -684,6 +688,8 @@
       const rows = Math.ceil(n / cols)
       target.set(((cols - 1) * gap) / 2, 1.6, ((rows - 1) * gap) / 2)
       half = 3.2 + Math.max(cols, rows) * 3.1
+      // Tall phones: also fit the grid sideways (isometric diagonal).
+      halfW = Math.max(cols, rows) * gap * 0.45 + 1.5
       controls.autoRotate = false
       aim(Math.max(cols, rows) * gap)
     }

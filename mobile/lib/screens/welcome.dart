@@ -1,0 +1,196 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../backstage.dart';
+import '../theme.dart';
+import '../widgets/tree_view.dart';
+
+// A made-up tree that plants itself behind the sign-in forms, so the first
+// thing anyone sees is the thing they're signing up to grow.
+const _demo = {
+  'total': 12,
+  'general': 2,
+  'leavesThisWeek': 3,
+  'streak': 14,
+  'daysAway': 0,
+  'skills': [
+    {'name': 'Design', 'color': '#f2a93b', 'level': 5},
+    {'name': 'Frontend', 'color': '#e8577a', 'level': 4},
+    {'name': 'Writing', 'color': '#3fb6a8', 'level': 2},
+  ],
+  'flowers': [
+    {'id': 'a', 'name': 'Gym', 'color': '#ff7a9c', 'count': 3},
+    {'id': 'b', 'name': 'Read', 'color': '#ffd84d', 'count': 4},
+  ],
+};
+
+class _Hero extends StatefulWidget {
+  const _Hero({required this.title, required this.subtitle, required this.child});
+  final String title;
+  final String subtitle;
+  final Widget child;
+  @override
+  State<_Hero> createState() => _HeroState();
+}
+
+class _HeroState extends State<_Hero> {
+  final tree = TreeController();
+  @override
+  void initState() {
+    super.initState();
+    tree.setTree(Map<String, dynamic>.from(_demo), plant: true, seed: 'welcome');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      resizeToAvoidBottomInset: true,
+      body: Column(
+        children: [
+          Expanded(child: TreeView(controller: tree)),
+          Container(
+            decoration: const BoxDecoration(
+              color: Palette.card,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+              boxShadow: [BoxShadow(color: Color(0x14000000), blurRadius: 20, offset: Offset(0, -4))],
+            ),
+            padding: EdgeInsets.fromLTRB(24, 26, 24, 20 + MediaQuery.of(context).padding.bottom),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(widget.title, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
+                const SizedBox(height: 6),
+                Text(widget.subtitle, style: const TextStyle(color: Palette.muted, fontSize: 15, height: 1.35)),
+                const SizedBox(height: 20),
+                widget.child,
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ConnectScreen extends ConsumerStatefulWidget {
+  const ConnectScreen({super.key});
+  @override
+  ConsumerState<ConnectScreen> createState() => _ConnectScreenState();
+}
+
+class _ConnectScreenState extends ConsumerState<ConnectScreen> {
+  final _url = TextEditingController();
+  String? _error;
+  bool _busy = false;
+
+  Future<void> _go() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final ws = await Backstage.connect(_url.text);
+      ref.read(workspaceProvider.notifier).set(ws);
+    } on ApiError catch (e) {
+      setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _Hero(
+      title: 'Grow what you ship',
+      subtitle: 'Every task your team marks Done grows a branch. Connect to your team’s Backstage to plant yours.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: _url,
+            keyboardType: TextInputType.url,
+            autocorrect: false,
+            textInputAction: TextInputAction.go,
+            onSubmitted: (_) => _go(),
+            decoration: InputDecoration(hintText: 'yourteam.vercel.app', errorText: _error, errorMaxLines: 3),
+          ),
+          const SizedBox(height: 12),
+          FilledButton(onPressed: _busy ? null : _go, child: Text(_busy ? 'Connecting…' : 'Continue')),
+        ],
+      ),
+    );
+  }
+}
+
+class LoginScreen extends ConsumerStatefulWidget {
+  const LoginScreen({super.key});
+  @override
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends ConsumerState<LoginScreen> {
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  String? _error;
+  bool _busy = false;
+
+  Future<void> _go() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await Supabase.instance.client.auth.signInWithPassword(email: _email.text.trim(), password: _password.text);
+    } on AuthException catch (e) {
+      setState(() => _error = e.message);
+    } catch (_) {
+      setState(() => _error = "Couldn't sign in. Check your connection.");
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ws = ref.watch(workspaceProvider)!;
+    return _Hero(
+      title: 'Sign in',
+      subtitle: 'Use your ${ws.name} account at ${Uri.parse(ws.origin).host}.',
+      child: AutofillGroup(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              autocorrect: false,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(hintText: 'Email'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _password,
+              obscureText: true,
+              autofillHints: const [AutofillHints.password],
+              textInputAction: TextInputAction.go,
+              onSubmitted: (_) => _go(),
+              decoration: InputDecoration(hintText: 'Password', errorText: _error, errorMaxLines: 3),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(onPressed: _busy ? null : _go, child: Text(_busy ? 'Signing in…' : 'Sign in')),
+            TextButton(
+              onPressed: () async {
+                await Backstage.forget();
+                ref.read(workspaceProvider.notifier).set(null);
+              },
+              child: const Text('Use a different workspace', style: TextStyle(color: Palette.muted)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
