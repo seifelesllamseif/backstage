@@ -49,7 +49,12 @@ class _HeroState extends State<_Hero> {
       resizeToAvoidBottomInset: true,
       body: Column(
         children: [
-          Expanded(child: TreeView(controller: tree)),
+          Expanded(
+            child: OverSky(
+              tree: tree,
+              builder: (_, _) => TreeView(controller: tree),
+            ),
+          ),
           Container(
             decoration: const BoxDecoration(
               color: Palette.card,

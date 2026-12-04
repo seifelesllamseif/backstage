@@ -38,20 +38,26 @@ class _GardenTabState extends ConsumerState<GardenTab> {
         fit: StackFit.expand,
         children: [
           Positioned.fill(child: TreeView(controller: tree)),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Team garden', style: largeTitle),
-                  const SizedBox(height: 4),
-                  if (trees.isNotEmpty)
-                    Text(
-                      '${trees.length} ${trees.length == 1 ? 'tree' : 'trees'} · +$grew leaves together this week',
-                      style: headline.copyWith(color: Palette.muted, fontWeight: FontWeight.w500),
-                    ),
-                ],
+          OverSky(
+            tree: tree,
+            builder: (context, dark) => SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Team garden', style: largeTitle.copyWith(color: dark ? Colors.white : null)),
+                    const SizedBox(height: 4),
+                    if (trees.isNotEmpty)
+                      Text(
+                        '${trees.length} ${trees.length == 1 ? 'tree' : 'trees'} · +$grew leaves together this week',
+                        style: headline.copyWith(
+                          color: dark ? Colors.white70 : Palette.muted,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),

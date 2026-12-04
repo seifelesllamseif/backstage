@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -25,9 +26,13 @@ class TreeController {
   late final WebViewController web;
   final _ready = Completer<void>();
 
+  /// True while the scene shows a night sky: text drawn over it turns white.
+  final dark = ValueNotifier(false);
+
   void _onMessage(JavaScriptMessage m) {
     final event = jsonDecode(m.message) as Json;
     if (event['type'] == 'ready' && !_ready.isCompleted) _ready.complete();
+    if (event['type'] == 'sky') dark.value = event['dark'] == true;
   }
 
   Future<void> _run(String js) async {
@@ -50,6 +55,22 @@ class TreeController {
     final comma = dataUrl.indexOf(',');
     return comma < 0 ? null : base64Decode(dataUrl.substring(comma + 1));
   }
+}
+
+/// Rebuilds [builder] when the sky turns dark or light, and flips the
+/// status bar to match.
+class OverSky extends StatelessWidget {
+  const OverSky({super.key, required this.tree, required this.builder});
+  final TreeController tree;
+  final Widget Function(BuildContext context, bool dark) builder;
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: tree.dark,
+    builder: (context, dark, _) => AnnotatedRegion(
+      value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      child: builder(context, dark),
+    ),
+  );
 }
 
 class TreeView extends StatelessWidget {

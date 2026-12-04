@@ -300,39 +300,47 @@ class _TreeTabState extends ConsumerState<TreeTab> {
           bottom: h * 0.3,
           child: TreeView(controller: tree),
         ),
-        SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 6, 16, 0),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: data == null
-                      ? const SizedBox.shrink()
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(greeting(), style: headline.copyWith(color: Palette.muted)),
-                            Text((data['member']['name'] as String).split(' ').first, style: largeTitle),
-                            const SizedBox(height: 12),
-                            _SeasonChip(data['state']),
-                          ],
-                        ),
-                ),
-                GlassButton(
-                  symbol: 'square.and.arrow.up',
-                  icon: CupertinoIcons.square_arrow_up,
-                  label: 'Share my tree',
-                  onTap: data == null ? null : () => openShare(context, data, tree),
-                ),
-                const SizedBox(width: 10),
-                GlassButton(
-                  symbol: 'gearshape',
-                  icon: CupertinoIcons.gear_alt_fill,
-                  label: 'Settings',
-                  onTap: data == null ? null : () => showSettings(context),
-                ),
-              ],
+        OverSky(
+          tree: tree,
+          builder: (context, dark) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 6, 16, 0),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: data == null
+                        ? const SizedBox.shrink()
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(greeting(), style: headline.copyWith(color: dark ? Colors.white70 : Palette.muted)),
+                              Text(
+                                (data['member']['name'] as String).split(' ').first,
+                                style: largeTitle.copyWith(color: dark ? Colors.white : null),
+                              ),
+                              const SizedBox(height: 12),
+                              _SeasonChip(data['state']),
+                            ],
+                          ),
+                  ),
+                  GlassButton(
+                    symbol: 'square.and.arrow.up',
+                    icon: CupertinoIcons.square_arrow_up,
+                    label: 'Share my tree',
+                  dark: dark,
+                    onTap: data == null ? null : () => openShare(context, data, tree),
+                  ),
+                  const SizedBox(width: 10),
+                  GlassButton(
+                    symbol: 'gearshape',
+                    icon: CupertinoIcons.gear_alt_fill,
+                    label: 'Settings',
+                  dark: dark,
+                    onTap: data == null ? null : () => showSettings(context),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

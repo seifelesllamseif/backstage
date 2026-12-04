@@ -178,17 +178,18 @@ class BigButton extends StatelessWidget {
 /// Round glass button over the scene: a native Liquid Glass button on iOS,
 /// a frosted circle elsewhere.
 class GlassButton extends StatelessWidget {
-  const GlassButton({super.key, required this.symbol, required this.icon, required this.label, this.onTap, this.tint});
+  const GlassButton({super.key, required this.symbol, required this.icon, required this.label, this.onTap, this.tint, this.dark = false});
   final String symbol; // SF Symbol name, iOS
   final IconData icon; // everywhere else
   final String label;
   final VoidCallback? onTap;
   final Color? tint; // set for the prominent, coloured style
+  final bool dark; // over a night sky: native glass goes dark, so the icon goes white
   @override
   Widget build(BuildContext context) {
     if (nativeGlass) {
       return CNButton.icon(
-        icon: CNSymbol(symbol, size: 18, color: tint == null ? Palette.ink : Colors.white),
+        icon: CNSymbol(symbol, size: 18, color: tint == null && !dark ? Palette.ink : Colors.white),
         tint: tint,
         semanticLabel: label,
         onPressed: onTap,
