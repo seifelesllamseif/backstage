@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1"
+    />
+    <title>Skill tree</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #f4efe6;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #s {
+        position: fixed;
+        inset: 0;
+      }
+      #card {
+        position: fixed;
+        left: 16px;
+        top: 16px;
+        display: none;
+        align-items: center;
+        gap: 10px;
+        background: rgba(255, 255, 255, 0.8);
+        backdrop-filter: blur(8px);
+        border-radius: 14px;
+        padding: 10px 14px;
+        font:
+          13px/1.3 system-ui,
+          sans-serif;
+        color: #2b2722;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+      }
+      #card img {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        object-fit: cover;
+      }
+      #card b {
+        display: block;
+        font-size: 15px;
+      }
+      #card span {
+        color: #7a7266;
+      }
+      #msg {
+        position: fixed;
+        inset: 0;
+        display: none;
+        place-items: center;
+        font:
+          15px system-ui,
+          sans-serif;
+        color: #7a7266;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="s"></div>
+    <div id="card">
+      <img id="av" alt="" />
+      <div><b id="nm"></b><span id="sub"></span></div>
+    </div>
+    <div id="msg"></div>
+    <!-- Relative paths: the same file runs from /tree/ on the website and from
+     the Flutter app's bundled assets. -->
+    <script src="three.min.js"></script>
+    <script src="OrbitControls.js"></script>
+    <script src="tree.js"></script>
+    <script>
+      const tree = BackstageTree.mount(document.getElementById('s'))
+      const parse = (x) => (typeof x === 'string' ? JSON.parse(x) : x)
+      // Host API (Flutter runJavaScript / iframe parent).
+      window.setTree = (state, opts) =>
+        tree.setTree(parse(state), parse(opts) || {})
+      window.setGarden = (entries) => tree.setGarden(parse(entries))
+      window.replant = () => tree.replant()
+      window.snapshot = () => tree.snapshot()
+      window.addEventListener('message', (e) => {
+        const m = e.data && e.data.backstageTreeCall
+        if (m && typeof window[m.fn] === 'function')
+          window[m.fn](...(m.args || []))
+      })
+
+      // Public share page: embed.html?u=<handle>
+      const handle = new URLSearchParams(location.search).get('u')
+      if (handle) {
+        fetch('/api/p/tree/public?handle=' + encodeURIComponent(handle))
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => {
+            if (!d) {
+              const m = document.getElementById('msg')
+              m.textContent = 'This tree is private.'
+              m.style.display = 'grid'
+              return
+            }
+            document.title = d.member.name + ' · skill tree'
+            document.getElementById('nm').textContent = d.member.name
+            const top = d.state.skills
+              .slice(0, 3)
+              .map((s) => s.name + ' ' + s.level)
+              .join(' · ')
+            document.getElementById('sub').textContent =
+              'Level ' + d.state.total + (top ? ' · ' + top : '')
+            const av = document.getElementById('av')
+            av.onerror = () => av.remove()
+            if (d.member.avatarUrl) av.src = d.member.avatarUrl
+            else av.remove()
+            document.getElementById('card').style.display = 'flex'
+            tree.setTree(d.state, { plant: true, seed: d.member.id })
+          })
+      }
+      BackstageTree.post({ type: 'ready' })
+    </script>
+  </body>
+</html>
