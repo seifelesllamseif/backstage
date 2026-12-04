@@ -7,8 +7,10 @@ import 'server-only'
 import type { PluginServerModule } from '@/lib/plugins/types'
 import mcpServer from '@/plugins/mcp/server'
 import pollsServer from '@/plugins/polls/server'
+import treeServer from '@/plugins/tree/server'
 
 export const PLUGIN_SERVERS: Record<string, PluginServerModule> = {
   polls: pollsServer,
-  mcp: mcpServer
+  mcp: mcpServer,
+  tree: treeServer
 }

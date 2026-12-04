@@ -5,5 +5,6 @@
 import type { PluginManifest } from '@/lib/plugins/types'
 import mcp from '@/plugins/mcp/manifest'
 import polls from '@/plugins/polls/manifest'
+import tree from '@/plugins/tree/manifest'
 
-export const PLUGINS: readonly PluginManifest[] = [polls, mcp]
+export const PLUGINS: readonly PluginManifest[] = [polls, mcp, tree]

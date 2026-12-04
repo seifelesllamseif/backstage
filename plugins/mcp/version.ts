@@ -5,4 +5,4 @@
 // Bump it when the tool catalogue changes: MCP clients cache tools/list for
 // the length of a session, so this is what tells a member whose assistant is
 // still showing the old tools that reconnecting will fix it.
-export const MCP_VERSION = '0.2.0'
+export const MCP_VERSION = '0.4.0'

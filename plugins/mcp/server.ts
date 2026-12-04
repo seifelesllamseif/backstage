@@ -26,6 +26,7 @@ import {
   parseCompanyIdFromResourceMetadataPath,
   verifyMcpToken
 } from './auth'
+import { GROVE_INSTRUCTIONS } from '@/plugins/tree/mcp'
 import { registerTools } from './tools'
 import { MCP_VERSION } from './version'
 
@@ -61,7 +62,7 @@ Access: every member can read the workspace and manage their own work. Creating 
 
 const mcp = createMcpHandler(registerTools, {
   serverInfo: { name: 'Backstage', version: MCP_VERSION },
-  instructions: INSTRUCTIONS
+  instructions: `${INSTRUCTIONS}\n\n${GROVE_INSTRUCTIONS}`
 })
 
 // Token verification. Returning undefined makes withMcpAuth answer 401 with
