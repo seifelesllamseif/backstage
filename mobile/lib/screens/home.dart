@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'dart:convert';
 
 import 'package:cupertino_native_better/cupertino_native_better.dart';
@@ -85,92 +83,51 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
-/// Floating forest dock: the tab bar on every platform. The current tab
-/// opens into a cream capsule with its name; the others are quiet icons.
+/// Floating black dock with plain text tabs: the tab bar on every platform.
 class _Dock extends StatelessWidget {
   const _Dock({required this.index, required this.onTap});
   final int index;
   final ValueChanged<int> onTap;
-  static const _items = [
-    (Icons.park_outlined, Icons.park_rounded, 'Tree'),
-    (Icons.local_florist_outlined, Icons.local_florist_rounded, 'Habits'),
-    (Icons.forest_outlined, Icons.forest_rounded, 'Garden'),
-  ];
+  static const _items = ['Tree', 'Habits', 'Garden'];
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom > 0 ? 4 : 16),
     child: Center(
-      child: DecoratedBox(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(32),
-          boxShadow: const [BoxShadow(color: Color(0x401C3526), blurRadius: 24, offset: Offset(0, 10))],
+          color: Palette.ink,
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+          boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 24, offset: Offset(0, 10))],
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(32),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-            child: Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: Palette.forest.withValues(alpha: 0.92),
-                borderRadius: BorderRadius.circular(32),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final (i, (icon, active, text)) in _items.indexed)
-                    Semantics(
-                      button: true,
-                      selected: i == index,
-                      label: text,
-                      excludeSemantics: true,
-                      child: Pressable(
-                        onTap: () => onTap(i),
-                        scale: 0.92,
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 260),
-                          curve: Curves.easeOutCubic,
-                          height: 52,
-                          padding: EdgeInsets.symmetric(horizontal: i == index ? 18 : 16),
-                          decoration: BoxDecoration(
-                            color: i == index ? Palette.bg : Colors.transparent,
-                            borderRadius: BorderRadius.circular(26),
-                          ),
-                          child: AnimatedSize(
-                            duration: const Duration(milliseconds: 260),
-                            curve: Curves.easeOutCubic,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  i == index ? active : icon,
-                                  size: 23,
-                                  color: i == index ? Palette.forest : Palette.bg.withValues(alpha: 0.72),
-                                ),
-                                if (i == index) ...[
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    text,
-                                    style: const TextStyle(
-                                      color: Palette.forest,
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: -0.2,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (i, text) in _items.indexed)
+              Semantics(
+                button: true,
+                selected: i == index,
+                child: Pressable(
+                  onTap: () => onTap(i),
+                  scale: 0.92,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+                    child: AnimatedDefaultTextStyle(
+                      duration: const Duration(milliseconds: 200),
+                      style: TextStyle(
+                        color: i == index ? Colors.white : const Color(0xFF777777),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.2,
                       ),
+                      child: Text(text),
                     ),
-                ],
+                  ),
+                ),
               ),
-            ),
-          ),
+          ],
         ),
       ),
     ),
@@ -493,7 +450,7 @@ class _TreeTabState extends ConsumerState<TreeTab> {
     final skills = (s['skills'] as List).cast<Json>();
     final recent = ((s['recent'] ?? []) as List).cast<Json>();
     final streak = s['streak'] as int;
-    final colorOf = {for (final k in skills) k['name']: hexColor(k['color'])};
+    final colorOf = {for (final k in skills) k['name']: Palette.ink};
     final goals = ((me['goals'] ?? []) as List).cast<Json>();
     final goalOf = {for (final g in goals) (g['name'] as String).toLowerCase(): g};
     return [
@@ -750,7 +707,7 @@ class _SkillRow extends StatelessWidget {
     final level = k['level'] as int, leaves = k['leaves'] as int;
     // Level L needs L(L+1)/2 tasks; the ring shows progress to the next one.
     final cur = level * (level + 1) ~/ 2, next = (level + 1) * (level + 2) ~/ 2;
-    final color = hexColor(k['color']);
+    const color = Palette.ink;
     final row = Padding(
       padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
       child: Row(
@@ -793,8 +750,8 @@ class _SkillRow extends StatelessWidget {
                 child: Container(
                   width: 40,
                   height: 40,
-                  decoration: BoxDecoration(color: color.withValues(alpha: 0.14), shape: BoxShape.circle),
-                  child: Icon(CupertinoIcons.plus, color: color, size: 22),
+                  decoration: const BoxDecoration(color: Palette.ink, shape: BoxShape.circle),
+                  child: const Icon(CupertinoIcons.plus, color: Colors.white, size: 20),
                 ),
               ),
             ),

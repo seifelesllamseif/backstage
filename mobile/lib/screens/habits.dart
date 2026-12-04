@@ -11,7 +11,8 @@ const habitColors = ['#ff7a9c', '#ffd84d', '#9db8ff', '#fbfbfb', '#c79bff', '#7f
 String today() => DateTime.now().toIso8601String().substring(0, 10);
 
 /// The white habit colour needs a visible stand-in for checks and dots.
-Color strong(Color c) => c.computeLuminance() > 0.85 ? const Color(0xFFB9B2A3) : c;
+// Mono: habit flowers keep their colour on the tree, the list stays ink.
+Color strong(Color c) => Palette.ink;
 
 /// Private habits. Each one is a flower at the foot of your tree; it blooms
 /// a little more every day you tick it this week. Teammates never see them.
@@ -358,7 +359,7 @@ class _Empty extends StatelessWidget {
         Container(
           width: 76,
           height: 76,
-          decoration: const BoxDecoration(color: Color(0x24E07A93), shape: BoxShape.circle),
+          decoration: const BoxDecoration(color: Color(0xFFF2F2F2), shape: BoxShape.circle),
           child: const Icon(Icons.local_florist_rounded, size: 40, color: Palette.blossom),
         ),
         const SizedBox(height: 16),

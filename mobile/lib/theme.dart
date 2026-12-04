@@ -6,24 +6,24 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-// One palette, taken from the island: cream paper, moss, bark-dark forest,
-// and a few quiet accents (amber sun, terracotta, dusk, plum). Green means
-// growth only; actions are forest. The system font (SF Pro on iOS).
+// Minimal mono: white paper, black ink, hairlines. The tree is the only
+// colour on screen, so every accent below is ink except destructive red.
+// The system font (SF Pro on iOS).
 class Palette {
-  static const bg = Color(0xFFF4F0E6);
-  static const card = Color(0xFFFFFCF6);
-  static const ink = Color(0xFF16241B);
-  static const muted = Color(0xFF8A8475);
-  static const line = Color(0xFFE8E1D3);
-  static const leaf = Color(0xFF3E9A5C);
-  static const sprout = Color(0xFFA9D88B);
-  static const forest = Color(0xFF1C3526);
-  static const flame = Color(0xFFE39342);
-  static const sky = Color(0xFFDCE6EE);
-  static const dusk = Color(0xFF5D7DB8);
-  static const plum = Color(0xFF8C6BB5);
-  static const blossom = Color(0xFFE07A93);
-  static const red = Color(0xFFC9553F);
+  static const bg = Color(0xFFFFFFFF);
+  static const card = Color(0xFFFFFFFF);
+  static const ink = Color(0xFF0A0A0A);
+  static const muted = Color(0xFF9A9A9A);
+  static const line = Color(0xFFEDEDED);
+  static const leaf = ink;
+  static const sprout = Color(0xFFE4E4E4);
+  static const forest = ink;
+  static const flame = ink;
+  static const sky = Color(0xFFF2F2F2);
+  static const dusk = ink;
+  static const plum = ink;
+  static const blossom = ink;
+  static const red = Color(0xFFE5484D);
 }
 
 /// iOS 26+ draws Liquid Glass itself; everywhere else gets a Flutter
@@ -90,9 +90,9 @@ const headline = TextStyle(fontSize: 16, fontWeight: FontWeight.w600, letterSpac
 const body = TextStyle(fontSize: 15, color: Palette.muted, height: 1.35, letterSpacing: -0.1);
 const caption = TextStyle(fontSize: 13, color: Palette.muted, fontWeight: FontWeight.w500);
 const number = TextStyle(
-  fontSize: 30,
-  fontWeight: FontWeight.w700,
-  letterSpacing: -1,
+  fontSize: 42,
+  fontWeight: FontWeight.w600,
+  letterSpacing: -2.2,
   height: 1,
   fontFeatures: [FontFeature.tabularFigures()],
 );
@@ -280,7 +280,7 @@ class Group extends StatelessWidget {
   );
 }
 
-/// Soft tinted square holding a coloured glyph.
+/// Grey square holding an ink glyph. [color] is ignored in mono.
 class IconTile extends StatelessWidget {
   const IconTile(this.icon, this.color, {super.key, this.size = 32});
   final IconData icon;
@@ -290,8 +290,8 @@ class IconTile extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: size,
     height: size,
-    decoration: BoxDecoration(borderRadius: BorderRadius.circular(size * 0.3), color: color.withValues(alpha: 0.14)),
-    child: Icon(icon, color: color, size: size * 0.56),
+    decoration: BoxDecoration(borderRadius: BorderRadius.circular(size * 0.3), color: const Color(0xFFF2F2F2)),
+    child: Icon(icon, color: Palette.ink, size: size * 0.54),
   );
 }
 
