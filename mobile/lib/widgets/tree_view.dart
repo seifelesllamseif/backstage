@@ -16,7 +16,7 @@ class TreeController {
   TreeController() {
     web = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(Palette.paper)
+      ..setBackgroundColor(Palette.bg)
       // Registered before load: embed.html posts "ready" as soon as it runs.
       ..addJavaScriptChannel('TreeHost', onMessageReceived: _onMessage)
       ..loadFlutterAsset('assets/tree/embed.html');
@@ -58,8 +58,8 @@ class TreeView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => WebViewWidget(
-        controller: controller.web,
-        // Let the scene own drags (spin/zoom) instead of any parent scroller.
-        gestureRecognizers: {Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer())},
-      );
+    controller: controller.web,
+    // Let the scene own drags (spin/zoom) instead of any parent scroller.
+    gestureRecognizers: {Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer())},
+  );
 }

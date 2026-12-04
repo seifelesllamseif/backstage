@@ -41,6 +41,8 @@ export type TreeState = {
   // Done tasks with no label: they fill the crown instead of a branch.
   general: number
   leavesThisWeek: number
+  // Leaves per day this week, Monday first: the app's week chart.
+  week: number[]
   streak: number
   daysAway: number
   flowers?: {
@@ -114,9 +116,11 @@ export function computeTree(input: TreeInput): TreeState {
   const bySkill = new Map<string, SkillState>()
   let general = 0
   let leavesThisWeek = 0
+  const week = [0, 0, 0, 0, 0, 0, 0]
   for (const t of input.done) {
-    const thisWeek = dayKey(new Date(t.doneAt), input.timeZone) >= monday
-    if (thisWeek) leavesThisWeek++
+    const day = daysBetween(monday, dayKey(new Date(t.doneAt), input.timeZone))
+    if (day >= 0) leavesThisWeek++
+    if (day >= 0 && day < 7) week[day]++
     if (t.skills.length === 0) general++
     // A task labelled Design + Frontend grows both branches: it was both.
     for (const s of t.skills) {
@@ -158,6 +162,7 @@ export function computeTree(input: TreeInput): TreeState {
     skills,
     general,
     leavesThisWeek,
+    week,
     streak,
     daysAway
   }

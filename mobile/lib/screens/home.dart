@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:cupertino_native_better/cupertino_native_better.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,9 +16,6 @@ import '../widgets/tree_view.dart';
 import 'garden.dart';
 import 'habits.dart';
 import 'share.dart';
-
-/// Room the floating tab bar takes at the bottom of every tab.
-const tabBarSpace = 104.0;
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -42,6 +40,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     super.dispose();
   }
 
+  void _select(int i) {
+    if (i == _tab) return;
+    HapticFeedback.selectionClick();
+    setState(() => _tab = i);
+    if (i == 2) ref.invalidate(gardenProvider);
+  }
+
   @override
   Widget build(BuildContext context) {
     // A revoked or expired session lands back on sign-in.
@@ -52,43 +57,59 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final err = ref.watch(meProvider).error;
     if (err is ApiError && err.code == 'tree_disabled') return const _Blocked();
     return Scaffold(
-      extendBody: true,
-      body: IndexedStack(index: _tab, children: const [TreeTab(), HabitsTab(), GardenTab()]),
-      bottomNavigationBar: _TabBar(
-        index: _tab,
-        onTap: (i) {
-          setState(() => _tab = i);
-          if (i == 2) ref.invalidate(gardenProvider);
-        },
+      body: Stack(
+        children: [
+          IndexedStack(index: _tab, children: const [TreeTab(), HabitsTab(), GardenTab()]),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: SafeArea(
+              top: false,
+              child: nativeGlass
+                  // The real iOS 26 tab bar, Liquid Glass and all.
+                  ? CNTabBar(
+                      items: const [
+                        CNTabBarItem(label: 'Tree', icon: CNSymbol('tree'), activeIcon: CNSymbol('tree.fill')),
+                        CNTabBarItem(label: 'Habits', icon: CNSymbol('camera.macro')),
+                        CNTabBarItem(
+                          label: 'Garden',
+                          icon: CNSymbol('person.3'),
+                          activeIcon: CNSymbol('person.3.fill'),
+                        ),
+                      ],
+                      currentIndex: _tab,
+                      onTap: _select,
+                      tint: Palette.leaf,
+                      iconSize: 24,
+                    )
+                  : _FrostedBar(index: _tab, onTap: _select),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// Floating frosted pill instead of a full-width Material bar.
-class _TabBar extends StatelessWidget {
-  const _TabBar({required this.index, required this.onTap});
+/// Floating frosted pill for Android and older iOS.
+class _FrostedBar extends StatelessWidget {
+  const _FrostedBar({required this.index, required this.onTap});
   final int index;
   final ValueChanged<int> onTap;
   static const _items = [
-    (Icons.park_rounded, 'Tree'),
-    (Icons.local_florist_rounded, 'Habits'),
-    (Icons.forest_rounded, 'Garden'),
+    (CupertinoIcons.tree, 'Tree'),
+    (Icons.local_florist_outlined, 'Habits'),
+    (CupertinoIcons.person_3_fill, 'Garden'),
   ];
 
   @override
-  Widget build(BuildContext context) {
-    final bottom = MediaQuery.paddingOf(context).bottom;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, bottom > 0 ? bottom : 12),
-      child: Container(
-        height: 66,
-        padding: const EdgeInsets.all(7),
-        decoration: BoxDecoration(
-          color: Palette.card,
-          borderRadius: BorderRadius.circular(26),
-          boxShadow: const [BoxShadow(color: Color(0x241E3A2B), blurRadius: 24, offset: Offset(0, 8))],
-        ),
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(22, 0, 22, MediaQuery.paddingOf(context).bottom > 0 ? 0 : 12),
+    child: Frosted(
+      radius: 32,
+      child: Padding(
+        padding: const EdgeInsets.all(4),
         child: Row(
           children: [
             for (final (i, (icon, text)) in _items.indexed)
@@ -99,37 +120,27 @@ class _TabBar extends StatelessWidget {
                   label: text,
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      onTap(i);
-                    },
+                    onTap: () => onTap(i),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 220),
                       curve: Curves.easeOutCubic,
+                      height: 54,
                       decoration: BoxDecoration(
-                        color: i == index ? Palette.leafSoft : Colors.transparent,
-                        borderRadius: BorderRadius.circular(20),
+                        color: i == index ? const Color(0x1215241B) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(28),
                       ),
-                      child: Row(
+                      child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(icon, size: 24, color: i == index ? Palette.leafDark : Palette.muted),
-                          AnimatedSize(
-                            duration: const Duration(milliseconds: 220),
-                            curve: Curves.easeOutCubic,
-                            child: i == index
-                                ? Padding(
-                                    padding: const EdgeInsets.only(left: 7),
-                                    child: Text(
-                                      text,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w900,
-                                        fontSize: 15,
-                                        color: Palette.leafDark,
-                                      ),
-                                    ),
-                                  )
-                                : const SizedBox.shrink(),
+                          Icon(icon, size: 23, color: i == index ? Palette.leaf : Palette.ink),
+                          const SizedBox(height: 2),
+                          Text(
+                            text,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: i == index ? Palette.leaf : Palette.ink,
+                            ),
                           ),
                         ],
                       ),
@@ -140,8 +151,8 @@ class _TabBar extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 class _Blocked extends ConsumerWidget {
@@ -155,10 +166,10 @@ class _Blocked extends ConsumerWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('🌱', style: TextStyle(fontSize: 64), textAlign: TextAlign.center),
-            const SizedBox(height: 18),
-            const Text('Grove is off for this workspace', textAlign: TextAlign.center, style: h2),
-            const SizedBox(height: 10),
+            const Center(child: IconTile(CupertinoIcons.tree, Palette.leaf, size: 72)),
+            const SizedBox(height: 22),
+            const Text('Grove is off for this workspace', textAlign: TextAlign.center, style: title),
+            const SizedBox(height: 8),
             const Text(
               'An admin can turn it on in Backstage → Marketplace → Grove. Your tree grows from work you already did, so nothing is lost.',
               textAlign: TextAlign.center,
@@ -181,29 +192,39 @@ Future<void> signOut(WidgetRef ref) async {
   ref.read(workspaceProvider.notifier).set(null);
 }
 
-(String, String) season(Json s) {
-  final away = s['daysAway'] as int;
-  if (away >= 13) return ('❄️', 'Winter · ship one task to bring spring back');
-  if (away >= 7) return ('🍂', 'Your leaves are falling');
-  if (away >= 4) return ('🍂', 'Autumn · your leaves are turning');
-  if (away >= 2) return ('💧', 'Thirsty · the grass is drying');
-  if ((s['streak'] as int) >= 7) return ('🔥', '${s['streak']}-day streak · lush');
-  return ('🌱', 'Healthy and growing');
+(IconData, Color, String) season(Json s) {
+  final away = s['daysAway'] as int, streak = s['streak'] as int;
+  const autumn = Color(0xFFD9772E);
+  if (away >= 13) return (CupertinoIcons.snow, const Color(0xFF5B8DEF), 'Winter · ship a task to bring spring back');
+  if (away >= 7) return (CupertinoIcons.wind, autumn, 'Your leaves are falling');
+  if (away >= 4) return (CupertinoIcons.wind, autumn, 'Autumn · your leaves are turning');
+  if (away >= 2) return (CupertinoIcons.drop_fill, const Color(0xFF4BA3E3), 'Thirsty · the grass is drying');
+  if (streak >= 7) return (CupertinoIcons.flame_fill, Palette.flame, '$streak-day streak · lush');
+  return (CupertinoIcons.sparkles, Palette.leaf, 'Healthy and growing');
 }
 
 String greeting() {
   final h = DateTime.now().hour;
   return h < 5
-      ? 'Up late,'
+      ? 'Up late'
       : h < 12
-      ? 'Good morning,'
+      ? 'Good morning'
       : h < 18
-      ? 'Good afternoon,'
-      : 'Good evening,';
+      ? 'Good afternoon'
+      : 'Good evening';
 }
 
 int leafCount(Json s) =>
     (s['skills'] as List).fold<int>(0, (n, k) => n + ((k['leaves'] ?? 0) as int)) + (s['general'] as int);
+
+/// "12m", "3h", "Mon", "28 Nov".
+String ago(String iso) {
+  final t = DateTime.parse(iso).toLocal(), d = DateTime.now().difference(t);
+  if (d.inMinutes < 60) return '${d.inMinutes.clamp(1, 59)}m';
+  if (d.inHours < 24) return '${d.inHours}h';
+  if (d.inDays < 7) return const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][t.weekday - 1];
+  return '${t.day} ${const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][t.month - 1]}';
+}
 
 // ─── Tree tab ──────────────────────────────────────────────────────────
 
@@ -238,20 +259,17 @@ class _TreeTabState extends ConsumerState<TreeTab> {
         final levelUp = (state['total'] as int) > (last['total'] as int);
         if (grew > 0 && mounted) {
           HapticFeedback.mediumImpact();
+          final leaves = '+$grew ${grew == 1 ? 'leaf' : 'leaves'} since you were last here';
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               margin: const EdgeInsets.fromLTRB(16, 0, 16, tabBarSpace),
               duration: Duration(seconds: levelUp ? 8 : 4),
-              content: Text(
-                levelUp
-                    ? '🌳  Level ${state['total']}! +$grew ${grew == 1 ? 'leaf' : 'leaves'} since you were last here'
-                    : '🍃  +$grew ${grew == 1 ? 'leaf' : 'leaves'} since you were last here',
-              ),
+              content: Text(levelUp ? 'Level ${state['total']}! $leaves' : leaves),
               // Milestones are the moment people want to show off.
               action: levelUp
                   ? SnackBarAction(
                       label: 'Share',
-                      textColor: Palette.sun,
+                      textColor: const Color(0xFF8BE39F),
                       onPressed: () => openShare(context, me, tree),
                     )
                   : null,
@@ -284,7 +302,7 @@ class _TreeTabState extends ConsumerState<TreeTab> {
         ),
         SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(22, 10, 16, 0),
+            padding: const EdgeInsets.fromLTRB(20, 6, 16, 0),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -294,24 +312,23 @@ class _TreeTabState extends ConsumerState<TreeTab> {
                       : Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              greeting(),
-                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Palette.muted),
-                            ),
-                            Text((data['member']['name'] as String).split(' ').first, style: h1),
-                            const SizedBox(height: 10),
+                            Text(greeting(), style: headline.copyWith(color: Palette.muted)),
+                            Text((data['member']['name'] as String).split(' ').first, style: largeTitle),
+                            const SizedBox(height: 12),
                             _SeasonChip(data['state']),
                           ],
                         ),
                 ),
                 GlassButton(
-                  icon: Icons.ios_share_rounded,
+                  symbol: 'square.and.arrow.up',
+                  icon: CupertinoIcons.square_arrow_up,
                   label: 'Share my tree',
                   onTap: data == null ? null : () => openShare(context, data, tree),
                 ),
                 const SizedBox(width: 10),
                 GlassButton(
-                  icon: Icons.tune_rounded,
+                  symbol: 'gearshape',
+                  icon: CupertinoIcons.gear_alt_fill,
                   label: 'Settings',
                   onTap: data == null ? null : () => showSettings(context),
                 ),
@@ -321,28 +338,28 @@ class _TreeTabState extends ConsumerState<TreeTab> {
         ),
         DraggableScrollableSheet(
           initialChildSize: 0.36,
-          minChildSize: 0.24,
-          maxChildSize: 0.9,
+          minChildSize: 0.26,
+          maxChildSize: 0.92,
           snap: true,
           builder: (context, scroll) => Container(
             decoration: const BoxDecoration(
-              color: Palette.card,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-              boxShadow: [BoxShadow(color: Color(0x161E3A2B), blurRadius: 30, offset: Offset(0, -8))],
+              color: Palette.bg,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(38)),
+              boxShadow: [BoxShadow(color: Color(0x1A15241B), blurRadius: 32, offset: Offset(0, -6))],
             ),
             child: RefreshIndicator(
               color: Palette.leaf,
               onRefresh: () => ref.refresh(meProvider.future),
               child: ListView(
                 controller: scroll,
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, tabBarSpace + 16),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, tabBarSpace + 16),
                 children: [
                   Center(
                     child: Container(
-                      width: 40,
+                      width: 36,
                       height: 5,
-                      margin: const EdgeInsets.only(bottom: 18),
-                      decoration: BoxDecoration(color: Palette.line, borderRadius: BorderRadius.circular(4)),
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(color: const Color(0x2615241B), borderRadius: BorderRadius.circular(3)),
                     ),
                   ),
                   if (me.isLoading && data == null)
@@ -362,75 +379,70 @@ class _TreeTabState extends ConsumerState<TreeTab> {
     final s = me['state'] as Json;
     final skills = (s['skills'] as List).cast<Json>();
     final recent = ((s['recent'] ?? []) as List).cast<Json>();
+    final streak = s['streak'] as int;
+    final colorOf = {for (final k in skills) k['name']: hexColor(k['color'])};
     return [
       Row(
         children: [
-          _Stat(emoji: '🌳', value: s['total'], label: 'Level', bg: Palette.leafSoft),
-          const SizedBox(width: 10),
-          _Stat(emoji: '🔥', value: s['streak'], suffix: 'd', label: 'Streak', bg: Palette.sunSoft),
-          const SizedBox(width: 10),
-          _Stat(emoji: '🍃', value: s['leavesThisWeek'], prefix: '+', label: 'This week', bg: Palette.skySoft),
-        ],
-      ),
-      const SizedBox(height: 28),
-      const Text('BRANCHES', style: label),
-      const SizedBox(height: 10),
-      if (skills.isEmpty)
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(color: Palette.paper, borderRadius: BorderRadius.circular(20)),
-          child: const Text(
-            'No branches yet. Ask your lead to label tasks with skills like “Design” or “Frontend”. Every labelled task marked Done grows that branch.',
-            style: body,
-          ),
-        ),
-      for (final k in skills) _SkillCard(k),
-      if (recent.isNotEmpty) ...[
-        const SizedBox(height: 22),
-        const Text('RECENT LEAVES', style: label),
-        const SizedBox(height: 6),
-        for (final t in recent.take(8))
-          Pressable(
-            onTap: t['ref'] == null
-                ? null
-                : () => launchUrl(
-                    Uri.parse('${me['taskUrl']}${Uri.encodeComponent(t['ref'])}'),
-                    mode: LaunchMode.externalApplication,
-                  ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: Palette.leafSoft, borderRadius: BorderRadius.circular(13)),
-                    child: const Text('🍃', style: TextStyle(fontSize: 18)),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          t['title'],
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-                        ),
-                        Text(
-                          [t['ref'], t['skill']].whereType<String>().join(' · '),
-                          style: const TextStyle(color: Palette.muted, fontWeight: FontWeight.w700, fontSize: 13),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(Icons.chevron_right_rounded, color: Palette.muted),
-                ],
-              ),
+          Expanded(
+            child: _Metric(
+              icon: CupertinoIcons.tree,
+              color: Palette.leaf,
+              label: 'Level',
+              value: s['total'],
+              note: '${skills.length} ${skills.length == 1 ? 'branch' : 'branches'}',
             ),
           ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _Metric(
+              icon: CupertinoIcons.flame_fill,
+              color: Palette.flame,
+              label: 'Streak',
+              value: streak,
+              unit: streak == 1 ? ' day' : ' days',
+              note: streak == 0
+                  ? 'Ship a task to start one'
+                  : s['daysAway'] == 0
+                  ? 'Grew today'
+                  : 'Ship today to keep it',
+            ),
+          ),
+        ],
+      ),
+      if (s['week'] != null) ...[const SizedBox(height: 12), _Week(s)],
+      const SizedBox(height: 28),
+      const Padding(
+        padding: EdgeInsets.only(left: 4, bottom: 10),
+        child: Text('Branches', style: section),
+      ),
+      if (skills.isEmpty)
+        const Group(
+          children: [
+            Padding(
+              padding: EdgeInsets.all(18),
+              child: Text(
+                'No branches yet. Ask your lead to label tasks with skills like “Design” or “Frontend”. Every labelled task marked Done grows that branch.',
+                style: body,
+              ),
+            ),
+          ],
+        )
+      else
+        Group(indent: 74, children: [for (final k in skills) _SkillRow(k)]),
+      if (recent.isNotEmpty) ...[
+        const SizedBox(height: 28),
+        const Padding(
+          padding: EdgeInsets.only(left: 4, bottom: 10),
+          child: Text('Recent leaves', style: section),
+        ),
+        Group(
+          indent: 66,
+          children: [
+            for (final t in recent.take(6))
+              _LeafRow(t, color: colorOf[t['skill']] ?? Palette.leaf, taskUrl: me['taskUrl']),
+          ],
+        ),
       ],
     ];
   }
@@ -441,87 +453,178 @@ class _SeasonChip extends StatelessWidget {
   final Json state;
   @override
   Widget build(BuildContext context) {
-    final (emoji, text) = season(state);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(10, 6, 14, 6),
-      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.75), borderRadius: BorderRadius.circular(20)),
-      child: Text('$emoji  $text', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+    final (icon, color, text) = season(state);
+    return Frosted(
+      radius: 18,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(11, 7, 14, 7),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 15, color: color),
+            const SizedBox(width: 6),
+            Text(text, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, letterSpacing: -0.2)),
+          ],
+        ),
+      ),
     );
   }
 }
 
-/// Big number that counts up the first time it shows.
-class _Stat extends StatelessWidget {
-  const _Stat({
-    required this.emoji,
-    required this.value,
+/// One big number in a white card; counts up the first time it shows.
+class _Metric extends StatelessWidget {
+  const _Metric({
+    required this.icon,
+    required this.color,
     required this.label,
-    required this.bg,
-    this.prefix = '',
-    this.suffix = '',
+    required this.value,
+    required this.note,
+    this.unit = '',
   });
-  final String emoji, label, prefix, suffix;
+  final IconData icon;
+  final Color color;
+  final String label, note, unit;
   final int value;
-  final Color bg;
   @override
-  Widget build(BuildContext context) => Expanded(
-    child: Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 12, 14),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(22)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(emoji, style: const TextStyle(fontSize: 20)),
-          const SizedBox(height: 6),
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: value.toDouble()),
-            duration: const Duration(milliseconds: 900),
-            curve: Curves.easeOutCubic,
-            builder: (_, v, _) => Text(
-              '$prefix${v.round()}$suffix',
-              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, height: 1, letterSpacing: -0.5),
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(16, 14, 14, 16),
+    decoration: BoxDecoration(color: Palette.card, borderRadius: BorderRadius.circular(24)),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            IconTile(icon, color, size: 26),
+            const SizedBox(width: 8),
+            Text(label, style: headline.copyWith(fontSize: 15)),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: value.toDouble()),
+              duration: const Duration(milliseconds: 900),
+              curve: Curves.easeOutCubic,
+              builder: (_, v, _) => Text('${v.round()}', style: number.copyWith(fontSize: 34)),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Palette.muted),
-          ),
-        ],
-      ),
+            Text(unit, style: headline.copyWith(color: Palette.muted)),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(note, style: caption, maxLines: 1, overflow: TextOverflow.ellipsis),
+      ],
     ),
   );
 }
 
-class _SkillCard extends StatelessWidget {
-  const _SkillCard(this.k);
+/// Leaves per day this week, Monday first; today in green.
+class _Week extends StatelessWidget {
+  const _Week(this.s);
+  final Json s;
+  @override
+  Widget build(BuildContext context) {
+    final week = (s['week'] as List).cast<int>();
+    final total = s['leavesThisWeek'] as int;
+    final peak = week.fold<int>(1, (m, n) => n > m ? n : m);
+    final today = DateTime.now().weekday - 1;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+      decoration: BoxDecoration(color: Palette.card, borderRadius: BorderRadius.circular(24)),
+      child: Column(
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('This week', style: headline.copyWith(fontSize: 15)),
+                    const SizedBox(height: 2),
+                    Text(total == 0 ? 'Nothing grown yet' : 'Leaves grown each day', style: caption),
+                  ],
+                ),
+              ),
+              Text('+$total', style: number.copyWith(fontSize: 28, color: Palette.leaf)),
+            ],
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 112,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (var i = 0; i < 7; i++)
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        if (week[i] > 0)
+                          Text(
+                            '${week[i]}',
+                            style: caption.copyWith(color: i == today ? Palette.leaf : Palette.muted, fontSize: 12),
+                          ),
+                        const SizedBox(height: 4),
+                        TweenAnimationBuilder<double>(
+                          tween: Tween(begin: 0, end: week[i] / peak),
+                          duration: Duration(milliseconds: 600 + i * 60),
+                          curve: Curves.easeOutCubic,
+                          builder: (_, v, _) => Container(
+                            width: 22,
+                            height: 8 + 52 * v,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(11),
+                              color: week[i] == 0
+                                  ? (i > today ? Palette.bg : Palette.line)
+                                  : i == today
+                                  ? Palette.leaf
+                                  : const Color(0xFF9ED5A6),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'MTWTFSS'[i],
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: i == today ? FontWeight.w700 : FontWeight.w500,
+                            color: i == today ? Palette.leaf : Palette.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SkillRow extends StatelessWidget {
+  const _SkillRow(this.k);
   final Json k;
   @override
   Widget build(BuildContext context) {
     final level = k['level'] as int, leaves = k['leaves'] as int;
-    // Level L needs L(L+1)/2 tasks; show progress to the next one.
+    // Level L needs L(L+1)/2 tasks; the ring shows progress to the next one.
     final cur = level * (level + 1) ~/ 2, next = (level + 1) * (level + 2) ~/ 2;
-    final p = level >= 10 ? 1.0 : (leaves - cur) / (next - cur);
     final color = hexColor(k['color']);
-    final name = k['name'] as String;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Palette.card,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Palette.line, width: 1.5),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
       child: Row(
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: color.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(15)),
+          Ring(
+            value: level >= 10 ? 1 : (leaves - cur) / (next - cur),
+            color: color,
             child: Text(
-              name.isEmpty ? '?' : name.characters.first.toUpperCase(),
-              style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 22),
+              '$level',
+              style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 16, letterSpacing: -0.4),
             ),
           ),
           const SizedBox(width: 14),
@@ -529,57 +632,72 @@ class _SkillCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-                    ),
-                    if (level >= 5) const Text('🍎 ', style: TextStyle(fontSize: 14)),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(10)),
-                      child: Text(
-                        'Lv $level',
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 9),
-                Stack(
-                  children: [
-                    Container(
-                      height: 10,
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                    ),
-                    TweenAnimationBuilder<double>(
-                      tween: Tween(begin: 0, end: p.clamp(0.04, 1)),
-                      duration: const Duration(milliseconds: 900),
-                      curve: Curves.easeOutCubic,
-                      builder: (_, v, _) => FractionallySizedBox(
-                        widthFactor: v,
-                        child: Container(
-                          height: 10,
-                          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  level >= 10
-                      ? '$leaves leaves · maxed out'
-                      : '$leaves leaves · ${next - leaves} more to Lv ${level + 1}',
-                  style: const TextStyle(color: Palette.muted, fontSize: 13, fontWeight: FontWeight.w700),
-                ),
+                Text(k['name'], style: headline),
+                const SizedBox(height: 2),
+                Text(level >= 10 ? 'Maxed out' : '${next - leaves} more to level ${level + 1}', style: caption),
               ],
             ),
           ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text('$leaves', style: headline.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+              const Text('leaves', style: caption),
+            ],
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _LeafRow extends StatelessWidget {
+  const _LeafRow(this.t, {required this.color, required this.taskUrl});
+  final Json t;
+  final Color color;
+  final String taskUrl;
+  @override
+  Widget build(BuildContext context) {
+    final ref = t['ref'] as String?;
+    return Pressable(
+      scale: 0.98,
+      onTap: ref == null
+          ? null
+          : () => launchUrl(Uri.parse('$taskUrl${Uri.encodeComponent(ref)}'), mode: LaunchMode.externalApplication),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 14, 12),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(color: color.withValues(alpha: 0.14), shape: BoxShape.circle),
+              child: Icon(Icons.eco_rounded, size: 18, color: color),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    t['title'],
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: headline.copyWith(fontSize: 15),
+                  ),
+                  const SizedBox(height: 1),
+                  Text([ref, t['skill']].whereType<String>().join(' · '), style: caption),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(ago(t['doneAt']), style: caption),
+            if (ref != null) ...[
+              const SizedBox(width: 6),
+              const Icon(CupertinoIcons.chevron_right, size: 14, color: Color(0xFFC4C8C2)),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -594,8 +712,8 @@ class _Error extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 16),
     child: Column(
       children: [
-        const Text('🥀', style: TextStyle(fontSize: 36)),
-        const SizedBox(height: 8),
+        const Icon(CupertinoIcons.wifi_exclamationmark, size: 32, color: Palette.muted),
+        const SizedBox(height: 10),
         Text('$error', textAlign: TextAlign.center, style: body),
         TextButton(onPressed: onRetry, child: const Text('Try again')),
       ],
@@ -605,12 +723,7 @@ class _Error extends StatelessWidget {
 
 // ─── Settings ──────────────────────────────────────────────────────────
 
-void showSettings(BuildContext context) => showModalBottomSheet(
-  context: context,
-  backgroundColor: Palette.paper,
-  isScrollControlled: true,
-  builder: (_) => const _Settings(),
-);
+void showSettings(BuildContext context) => showSheet(context, (_) => const _Settings());
 
 class _Settings extends ConsumerWidget {
   const _Settings();
@@ -634,162 +747,166 @@ class _Settings extends ConsumerWidget {
     final workspaces = ((me['workspaces'] ?? []) as List).cast<Json>();
     final current = me['workspace']?['id'];
     final name = me['member']['name'] as String;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                CircleAvatar(
-                  radius: 26,
-                  backgroundColor: Palette.leaf,
-                  child: Text(
-                    name.characters.first.toUpperCase(),
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 22),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                    colors: [Color(0xFF5CC97A), Palette.leaf],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(name, style: h2),
-                      Text(
-                        Uri.parse(ref.watch(workspaceProvider)!.origin).host,
-                        style: const TextStyle(color: Palette.muted, fontWeight: FontWeight.w700),
-                      ),
-                    ],
-                  ),
+                child: Text(
+                  name.characters.first.toUpperCase(),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 24),
                 ),
-              ],
-            ),
-            const SizedBox(height: 18),
-            _Group(
-              children: [
-                _Toggle(
-                  icon: '🌳',
-                  title: 'Plant my tree in the garden',
-                  subtitle: 'Teammates see your tree and this week’s growth. Never your habits.',
-                  value: settings['inGarden'] == true,
-                  onChanged: (v) => _save(ref, context, {'inGarden': v}),
-                ),
-                _Toggle(
-                  icon: '🔗',
-                  title: 'Public link',
-                  subtitle: me['publicUrl'] == null
-                      ? 'Set a profile handle on the website first.'
-                      : 'Anyone with the link sees your skills. Used by share cards.',
-                  value: settings['isPublic'] == true,
-                  onChanged: me['publicUrl'] == null ? null : (v) => _save(ref, context, {'isPublic': v}),
-                ),
-                const _ReminderToggle(),
-              ],
-            ),
-            if (workspaces.length > 1) ...[
-              const SizedBox(height: 18),
-              const Padding(
-                padding: EdgeInsets.only(left: 6, bottom: 8),
-                child: Text('WORKSPACE', style: label),
               ),
-              _Group(
-                children: [
-                  for (final w in workspaces)
-                    Pressable(
-                      onTap: () async {
-                        await Backstage.setCompanyId(w['id']);
-                        ref.invalidate(meProvider);
-                        ref.invalidate(gardenProvider);
-                        if (context.mounted) Navigator.pop(context);
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(w['name'], style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                            ),
-                            if (w['id'] == current) const Icon(Icons.check_circle_rounded, color: Palette.leaf),
-                          ],
-                        ),
-                      ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, style: title),
+                    Text(
+                      '${me['workspace']?['name'] ?? ''} · ${Uri.parse(ref.watch(workspaceProvider)!.origin).host}',
+                      style: caption,
                     ),
-                ],
+                  ],
+                ),
               ),
             ],
-            const SizedBox(height: 18),
-            _Group(
+          ),
+          const SizedBox(height: 20),
+          Group(
+            children: [
+              _Toggle(
+                icon: CupertinoIcons.tree,
+                color: Palette.leaf,
+                title: 'Plant my tree in the garden',
+                subtitle: 'Teammates see your tree and this week’s growth. Never your habits.',
+                value: settings['inGarden'] == true,
+                onChanged: (v) => _save(ref, context, {'inGarden': v}),
+              ),
+              _Toggle(
+                icon: CupertinoIcons.link,
+                color: const Color(0xFF3B82F6),
+                title: 'Public link',
+                subtitle: me['publicUrl'] == null
+                    ? 'Set a profile handle on the website first.'
+                    : 'Anyone with the link sees your skills. Used by share cards.',
+                value: settings['isPublic'] == true,
+                onChanged: me['publicUrl'] == null ? null : (v) => _save(ref, context, {'isPublic': v}),
+              ),
+              const _ReminderToggle(),
+            ],
+          ),
+          if (workspaces.length > 1) ...[
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 22, 16, 8),
+              child: Text('WORKSPACE', style: caption),
+            ),
+            Group(
+              indent: 16,
               children: [
-                Pressable(
-                  onTap: () {
-                    Navigator.pop(context);
-                    signOut(ref);
-                  },
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 16),
-                    child: Text(
-                      'Sign out',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Color(0xFFD9534F), fontWeight: FontWeight.w900, fontSize: 16),
+                for (final w in workspaces)
+                  Pressable(
+                    scale: 0.98,
+                    onTap: () async {
+                      await Backstage.setCompanyId(w['id']);
+                      ref.invalidate(meProvider);
+                      ref.invalidate(gardenProvider);
+                      if (context.mounted) Navigator.pop(context);
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+                      child: Row(
+                        children: [
+                          Expanded(child: Text(w['name'], style: headline)),
+                          if (w['id'] == current) const Icon(CupertinoIcons.checkmark_alt, color: Palette.leaf),
+                        ],
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
           ],
-        ),
+          const SizedBox(height: 20),
+          Group(
+            children: [
+              Pressable(
+                scale: 0.98,
+                onTap: () {
+                  Navigator.pop(context);
+                  signOut(ref);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Text(
+                    'Sign out',
+                    textAlign: TextAlign.center,
+                    style: headline.copyWith(color: Palette.red),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 }
 
-/// iOS-style grouped section: one white card, hairlines between rows.
-class _Group extends StatelessWidget {
-  const _Group({required this.children});
-  final List<Widget> children;
-  @override
-  Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(color: Palette.card, borderRadius: BorderRadius.circular(20)),
-    child: Column(
-      children: [
-        for (final (i, c) in children.indexed) ...[
-          if (i > 0) const Divider(height: 1, thickness: 1, indent: 16, endIndent: 16, color: Palette.line),
-          c,
-        ],
-      ],
-    ),
-  );
-}
-
 class _Toggle extends StatelessWidget {
-  const _Toggle({required this.icon, required this.title, required this.subtitle, required this.value, this.onChanged});
-  final String icon, title, subtitle;
+  const _Toggle({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    this.onChanged,
+  });
+  final IconData icon;
+  final Color color;
+  final String title, subtitle;
   final bool value;
   final ValueChanged<bool>? onChanged;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 13, 12, 13),
+    padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
     child: Row(
       children: [
-        Text(icon, style: const TextStyle(fontSize: 22)),
-        const SizedBox(width: 12),
+        IconTile(icon, color),
+        const SizedBox(width: 14),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              Text(title, style: headline),
               const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: const TextStyle(color: Palette.muted, fontWeight: FontWeight.w600, fontSize: 13, height: 1.3),
-              ),
+              Text(subtitle, style: caption.copyWith(height: 1.3)),
             ],
           ),
         ),
-        const SizedBox(width: 8),
-        Switch.adaptive(value: value, onChanged: onChanged, activeTrackColor: Palette.leaf),
+        const SizedBox(width: 10),
+        nativeGlass
+            ? CNSwitch(
+                value: value,
+                enabled: onChanged != null,
+                onChanged: onChanged ?? (_) {},
+                color: Palette.leaf,
+                semanticLabel: title,
+              )
+            : Switch.adaptive(value: value, onChanged: onChanged, activeTrackColor: Palette.leaf),
       ],
     ),
   );
@@ -811,7 +928,8 @@ class _ReminderToggleState extends State<_ReminderToggle> {
 
   @override
   Widget build(BuildContext context) => _Toggle(
-    icon: '🔔',
+    icon: CupertinoIcons.bell_fill,
+    color: const Color(0xFFFF5A5F),
     title: 'Tree reminders',
     subtitle: 'A nudge only when your tree starts to dry out. Never while you’re active.',
     value: _on ?? false,

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -52,18 +53,18 @@ class _HeroState extends State<_Hero> {
           Container(
             decoration: const BoxDecoration(
               color: Palette.card,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-              boxShadow: [BoxShadow(color: Color(0x161E3A2B), blurRadius: 30, offset: Offset(0, -8))],
+              borderRadius: BorderRadius.vertical(top: Radius.circular(38)),
+              boxShadow: [BoxShadow(color: Color(0x1A15241B), blurRadius: 32, offset: Offset(0, -6))],
             ),
             padding: EdgeInsets.fromLTRB(24, 28, 24, 16 + MediaQuery.of(context).padding.bottom),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(widget.title, style: h1),
+                Text(widget.title, style: largeTitle.copyWith(fontSize: 30)),
                 const SizedBox(height: 8),
                 Text(widget.subtitle, style: body),
-                const SizedBox(height: 22),
+                const SizedBox(height: 20),
                 widget.child,
               ],
             ),
@@ -114,10 +115,10 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
             autocorrect: false,
             textInputAction: TextInputAction.go,
             onSubmitted: (_) => _go(),
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+            style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 17),
             decoration: InputDecoration(
               hintText: 'yourteam.vercel.app',
-              prefixIcon: const Icon(Icons.public_rounded, color: Palette.muted),
+              prefixIcon: const Icon(CupertinoIcons.globe),
               errorText: _error,
               errorMaxLines: 3,
             ),
@@ -174,11 +175,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               autofillHints: const [AutofillHints.email],
               autocorrect: false,
               textInputAction: TextInputAction.next,
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
-              decoration: const InputDecoration(
-                hintText: 'Email',
-                prefixIcon: Icon(Icons.alternate_email_rounded, color: Palette.muted),
-              ),
+              style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 17),
+              decoration: const InputDecoration(hintText: 'Email', prefixIcon: Icon(CupertinoIcons.at)),
             ),
             const SizedBox(height: 10),
             TextField(
@@ -187,10 +185,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               autofillHints: const [AutofillHints.password],
               textInputAction: TextInputAction.go,
               onSubmitted: (_) => _go(),
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+              style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 17),
               decoration: InputDecoration(
                 hintText: 'Password',
-                prefixIcon: const Icon(Icons.lock_rounded, color: Palette.muted),
+                prefixIcon: const Icon(CupertinoIcons.lock_fill),
                 errorText: _error,
                 errorMaxLines: 3,
               ),

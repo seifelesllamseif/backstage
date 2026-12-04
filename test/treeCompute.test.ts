@@ -43,6 +43,7 @@ describe('tree compute', () => {
     expect(s.skills[0].level).toBe(2)
     expect(s.general).toBe(1)
     expect(s.leavesThisWeek).toBe(2)
+    expect(s.week).toEqual([0, 1, 1, 0, 0, 0, 0])
     expect(s.total).toBe(2 + 1 + 1)
   })
 
