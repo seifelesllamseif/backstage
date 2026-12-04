@@ -24,12 +24,10 @@ class TreeController {
 
   late final WebViewController web;
   final _ready = Completer<void>();
-  void Function(Json event)? onEvent;
 
   void _onMessage(JavaScriptMessage m) {
     final event = jsonDecode(m.message) as Json;
     if (event['type'] == 'ready' && !_ready.isCompleted) _ready.complete();
-    onEvent?.call(event);
   }
 
   Future<void> _run(String js) async {

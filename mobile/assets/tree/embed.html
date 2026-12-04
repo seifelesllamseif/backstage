@@ -81,7 +81,6 @@
       window.setTree = (state, opts) =>
         tree.setTree(parse(state), parse(opts) || {})
       window.setGarden = (entries) => tree.setGarden(parse(entries))
-      window.replant = () => tree.replant()
       window.snapshot = () => tree.snapshot()
       window.addEventListener('message', (e) => {
         const m = e.data && e.data.backstageTreeCall

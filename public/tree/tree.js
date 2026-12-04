@@ -38,7 +38,7 @@
       if (window.TreeHost) window.TreeHost.postMessage(JSON.stringify(msg))
       else if (window.parent !== window)
         window.parent.postMessage({ backstageTree: msg }, '*')
-    } catch (e) {}
+    } catch {} // host gone (closed iframe): nothing to tell
   }
 
   // ─── Shared geometry and materials ──────────────────────────────────
@@ -717,9 +717,6 @@
     return {
       setTree,
       setGarden,
-      replant() {
-        if (plots.length === 1) plots[0].set(plots[0].state, true)
-      },
       snapshot() {
         renderer.render(scene, cam)
         return renderer.domElement.toDataURL('image/png')
