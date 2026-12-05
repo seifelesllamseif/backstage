@@ -78,29 +78,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             bottom: 0,
             child: SafeArea(
               top: false,
-              child: nativeGlass
-                  // Apple's own iOS 26 tab bar (what Instagram and WhatsApp use):
-                  // Liquid Glass, system sizes, outline icons that fill when selected.
-                  ? CNTabBar(
-                      items: const [
-                        CNTabBarItem(label: 'Tree', icon: CNSymbol('leaf'), activeIcon: CNSymbol('leaf.fill')),
-                        CNTabBarItem(
-                          label: 'Habits',
-                          icon: CNSymbol('checkmark.circle'),
-                          activeIcon: CNSymbol('checkmark.circle.fill'),
-                        ),
-                        CNTabBarItem(
-                          label: 'Garden',
-                          icon: CNSymbol('person.2'),
-                          activeIcon: CNSymbol('person.2.fill'),
-                        ),
-                      ],
-                      currentIndex: _tab,
-                      onTap: _select,
-                      tint: Palette.ink,
-                      iconSize: 17, // pointSize; the package default (25) runs large
-                    )
-                  : _Dock(index: _tab, onTap: _select),
+              child: _Dock(index: _tab, onTap: _select),
             ),
           ),
         ],
@@ -109,68 +87,72 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
-/// Floating black dock, icon over label: the tab bar for Android and older iOS.
+/// Compact icon-only bar, like Instagram's. On iOS 26 it sits on real
+/// Liquid Glass; elsewhere on a black pill. Apple's own tab bar can't be
+/// made shorter than ~62pt, hence our own.
 class _Dock extends StatelessWidget {
   const _Dock({required this.index, required this.onTap});
   final int index;
   final ValueChanged<int> onTap;
   static const _items = [
-    (Icons.park_outlined, Icons.park_rounded, 'Tree'),
-    (Icons.local_florist_outlined, Icons.local_florist_rounded, 'Habits'),
-    (Icons.forest_outlined, Icons.forest_rounded, 'Garden'),
+    (Icons.eco_outlined, Icons.eco, 'Tree'),
+    (CupertinoIcons.checkmark_circle, CupertinoIcons.checkmark_circle_fill, 'Habits'),
+    (CupertinoIcons.person_2, CupertinoIcons.person_2_fill, 'Garden'),
   ];
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom > 0 ? 4 : 16),
-    child: Center(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        decoration: BoxDecoration(
-          color: Palette.ink,
-          borderRadius: BorderRadius.circular(30),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-          boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 24, offset: Offset(0, 10))],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (i, (icon, active, text)) in _items.indexed)
-              Semantics(
-                button: true,
-                selected: i == index,
-                child: Pressable(
-                  onTap: () => onTap(i),
-                  scale: 0.92,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 10, 18, 9),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          i == index ? active : icon,
-                          size: 24,
-                          color: i == index ? Colors.white : const Color(0xFF777777),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          text,
-                          style: TextStyle(
-                            color: i == index ? Colors.white : const Color(0xFF777777),
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
+  Widget build(BuildContext context) {
+    final on = nativeGlass ? Palette.ink : Colors.white;
+    final off = nativeGlass ? const Color(0xFF6E6E6E) : const Color(0xFF8A8A8A);
+    final row = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (i, (icon, active, label)) in _items.indexed)
+          Semantics(
+            button: true,
+            selected: i == index,
+            label: label,
+            child: Pressable(
+              onTap: () => onTap(i),
+              scale: 0.85,
+              child: SizedBox(
+                width: 64,
+                height: 50,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+                  child: Icon(
+                    i == index ? active : icon,
+                    key: ValueKey(i == index),
+                    size: 24,
+                    color: i == index ? on : off,
                   ),
                 ),
               ),
-          ],
-        ),
+            ),
+          ),
+      ],
+    );
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom > 0 ? 2 : 14),
+      child: Center(
+        child: nativeGlass
+            ? LiquidGlassContainer(
+                config: const LiquidGlassConfig(interactive: true),
+                child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: row),
+              )
+            : Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                decoration: BoxDecoration(
+                  color: Palette.ink,
+                  borderRadius: BorderRadius.circular(25),
+                  boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 24, offset: Offset(0, 10))],
+                ),
+                child: row,
+              ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _Blocked extends ConsumerWidget {
