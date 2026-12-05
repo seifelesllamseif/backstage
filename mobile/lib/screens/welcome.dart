@@ -252,7 +252,7 @@ class _PlantState extends ConsumerState<_Plant> {
                   showCheckmark: false,
                   selectedColor: Palette.leaf,
                   labelStyle: TextStyle(
-                    color: _picked.contains(g) ? Colors.white : Palette.ink,
+                    color: _picked.contains(g) ? Palette.bg : Palette.ink,
                     fontWeight: FontWeight.w600,
                   ),
                   side: BorderSide.none,

@@ -64,10 +64,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             index: _tab,
             children: [
               TabEntrance(active: _tab == 0, child: const TreeTab()),
-              // Cream page: dark status bar (the sky tabs set their own).
+              // Black page: light status bar (the sky tabs set their own).
               TabEntrance(
                 active: _tab == 1,
-                child: const AnnotatedRegion(value: SystemUiOverlayStyle.dark, child: HabitsTab()),
+                child: const AnnotatedRegion(value: SystemUiOverlayStyle.light, child: HabitsTab()),
               ),
               TabEntrance(active: _tab == 2, child: const GardenTab()),
             ],
@@ -144,7 +144,7 @@ class _Dock extends StatelessWidget {
             : Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 decoration: BoxDecoration(
-                  color: Palette.ink,
+                  color: Palette.card,
                   borderRadius: BorderRadius.circular(25),
                   boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 24, offset: Offset(0, 10))],
                 ),
@@ -269,7 +269,7 @@ class _TreeTabState extends ConsumerState<TreeTab> {
               action: levelUp
                   ? SnackBarAction(
                       label: 'Share',
-                      textColor: const Color(0xFF8BE39F),
+                      textColor: Palette.leaf,
                       onPressed: () => openShare(context, me, tree),
                     )
                   : null,
@@ -367,7 +367,7 @@ class _TreeTabState extends ConsumerState<TreeTab> {
                       width: 36,
                       height: 5,
                       margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(color: const Color(0x2615241B), borderRadius: BorderRadius.circular(3)),
+                      decoration: BoxDecoration(color: Palette.line, borderRadius: BorderRadius.circular(3)),
                     ),
                   ),
                   if (me.isLoading && data == null)
@@ -409,7 +409,7 @@ class _TreeTabState extends ConsumerState<TreeTab> {
           content: Text('+1 leaf on ${goal['name']}'),
           action: SnackBarAction(
             label: 'Undo',
-            textColor: const Color(0xFF8BE39F),
+            textColor: Palette.leaf,
             onPressed: () => _post('steps/undo', {'stepId': r['id']}),
           ),
         ),
@@ -472,10 +472,22 @@ class _TreeTabState extends ConsumerState<TreeTab> {
     final skills = (s['skills'] as List).cast<Json>();
     final recent = ((s['recent'] ?? []) as List).cast<Json>();
     final streak = s['streak'] as int;
-    final colorOf = {for (final k in skills) k['name']: Palette.ink};
     final goals = ((me['goals'] ?? []) as List).cast<Json>();
     final goalOf = {for (final g in goals) (g['name'] as String).toLowerCase(): g};
+    // A goal with no steps yet has no branch: show it at level 0.
+    final branches = [
+      ...skills,
+      for (final g in goals)
+        if (!skills.any((k) => (k['name'] as String).toLowerCase() == (g['name'] as String).toLowerCase()))
+          {...g, 'level': 0, 'leaves': 0},
+    ];
+    Color ringOf(int i) => Palette.rings[i % Palette.rings.length];
+    final colorOf = {for (final (i, k) in branches.indexed) k['name']: ringOf(i)};
     return [
+      if (branches.isNotEmpty) ...[
+        _Rings(branches.take(3).toList(), colors: Palette.rings),
+        const SizedBox(height: 12),
+      ],
       Row(
         children: [
           Expanded(
@@ -513,7 +525,7 @@ class _TreeTabState extends ConsumerState<TreeTab> {
       Group(
         indent: 74,
         children: [
-          if (skills.isEmpty && goals.isEmpty)
+          if (branches.isEmpty)
             const Padding(
               padding: EdgeInsets.all(18),
               child: Text(
@@ -521,11 +533,8 @@ class _TreeTabState extends ConsumerState<TreeTab> {
                 style: body,
               ),
             ),
-          for (final k in skills) _SkillRow(k, goal: goalOf[(k['name'] as String).toLowerCase()], tab: this),
-          // A goal with no steps yet has no branch: show it at level 0.
-          for (final g in goals)
-            if (!skills.any((k) => (k['name'] as String).toLowerCase() == (g['name'] as String).toLowerCase()))
-              _SkillRow({...g, 'level': 0, 'leaves': 0}, goal: g, tab: this),
+          for (final (i, k) in branches.indexed)
+            _SkillRow(k, color: ringOf(i), goal: goalOf[(k['name'] as String).toLowerCase()], tab: this),
           if (goals.length < 7)
             Pressable(
               scale: 0.98,
@@ -584,7 +593,7 @@ class _SeasonChip extends StatelessWidget {
   }
 }
 
-/// One big number in a white card; counts up the first time it shows.
+/// One big coloured number in a dark card, Fitness style.
 class _Metric extends StatelessWidget {
   const _Metric({
     required this.icon,
@@ -617,8 +626,11 @@ class _Metric extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
           children: [
-            Rolling('$value', style: number.copyWith(fontSize: 34)),
-            Text(unit, style: headline.copyWith(color: Palette.muted)),
+            Rolling('$value', style: number.copyWith(fontSize: 38, color: color)),
+            Text(
+              unit,
+              style: headline.copyWith(color: color, fontFamily: rounded),
+            ),
           ],
         ),
         const SizedBox(height: 6),
@@ -715,8 +727,9 @@ class _Week extends StatelessWidget {
 }
 
 class _SkillRow extends StatelessWidget {
-  const _SkillRow(this.k, {this.goal, required this.tab});
+  const _SkillRow(this.k, {required this.color, this.goal, required this.tab});
   final Json k;
+  final Color color;
   final Json? goal; // set when this branch is a goal you log steps on
   final _TreeTabState tab;
   @override
@@ -724,7 +737,6 @@ class _SkillRow extends StatelessWidget {
     final level = k['level'] as int, leaves = k['leaves'] as int;
     // Level L needs L(L+1)/2 tasks; the ring shows progress to the next one.
     final cur = level * (level + 1) ~/ 2, next = (level + 1) * (level + 2) ~/ 2;
-    const color = Palette.ink;
     final row = Padding(
       padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
       child: Row(
@@ -734,7 +746,7 @@ class _SkillRow extends StatelessWidget {
             color: color,
             child: Rolling(
               '$level',
-              style: const TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 16, letterSpacing: -0.4),
+              style: TextStyle(color: color, fontFamily: rounded, fontWeight: FontWeight.w700, fontSize: 16),
             ),
           ),
           const SizedBox(width: 14),
@@ -751,7 +763,10 @@ class _SkillRow extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Rolling('$leaves', style: headline.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+              Rolling(
+                '$leaves',
+                style: headline.copyWith(color: color, fontFamily: rounded, fontSize: 18),
+              ),
               Text(leaves == 1 ? 'leaf' : 'leaves', style: caption),
             ],
           ),
@@ -761,7 +776,7 @@ class _SkillRow extends StatelessWidget {
               container: true, // its own control, not merged into the row
               button: true,
               label: 'Log a step on ${k['name']}',
-              child: _StepButton(onTap: () => tab.step(goal!)),
+              child: _StepButton(color: color, onTap: () => tab.step(goal!)),
             ),
           ],
         ],
@@ -912,7 +927,7 @@ class _Settings extends ConsumerWidget {
                 ),
                 child: Text(
                   name.characters.first.toUpperCase(),
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 24),
+                  style: const TextStyle(color: Palette.bg, fontWeight: FontWeight.w700, fontSize: 24),
                 ),
               ),
               const SizedBox(width: 14),
@@ -1236,7 +1251,8 @@ class _ReminderToggleState extends State<_ReminderToggle> {
 /// The + on a goal: pops and flips to "+1" the moment you tap, before the
 /// server answers. (Inside the card, so nothing can float outside it.)
 class _StepButton extends StatefulWidget {
-  const _StepButton({required this.onTap});
+  const _StepButton({required this.color, required this.onTap});
+  final Color color;
   final VoidCallback onTap;
   @override
   State<_StepButton> createState() => _StepButtonState();
@@ -1268,7 +1284,7 @@ class _StepButtonState extends State<_StepButton> with SingleTickerProviderState
             width: 40,
             height: 40,
             alignment: Alignment.center,
-            decoration: const BoxDecoration(color: Palette.ink, shape: BoxShape.circle),
+            decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle),
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 180),
               transitionBuilder: (c, a) => ScaleTransition(
@@ -1279,13 +1295,73 @@ class _StepButtonState extends State<_StepButton> with SingleTickerProviderState
                   ? const Text(
                       '+1',
                       key: ValueKey(1),
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15),
+                      style: TextStyle(color: Palette.bg, fontWeight: FontWeight.w800, fontSize: 15),
                     )
-                  : const Icon(CupertinoIcons.plus, key: ValueKey(0), color: Colors.white, size: 20),
+                  : const Icon(CupertinoIcons.plus, key: ValueKey(0), color: Palette.bg, size: 21, weight: 700),
             ),
           ),
         );
       },
+    ),
+  );
+}
+
+/// Fitness's signature: one ring per branch, nested, each filling toward its
+/// next level, with the numbers beside them in the ring's colour.
+class _Rings extends StatelessWidget {
+  const _Rings(this.branches, {required this.colors});
+  final List<Json> branches; // up to 3, outermost first
+  final List<Color> colors;
+
+  static double progress(Json k) {
+    final level = k['level'] as int, leaves = k['leaves'] as int;
+    if (level >= 10) return 1;
+    final cur = level * (level + 1) ~/ 2, next = (level + 1) * (level + 2) ~/ 2;
+    return (leaves - cur) / (next - cur);
+  }
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+    decoration: BoxDecoration(color: Palette.card, borderRadius: BorderRadius.circular(24)),
+    child: Row(
+      children: [
+        SizedBox(
+          width: 132,
+          height: 132,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              for (final (i, k) in branches.indexed)
+                Ring(value: progress(k), color: colors[i], size: 132 - i * 40.0, stroke: 17),
+            ],
+          ),
+        ),
+        const SizedBox(width: 22),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (i, k) in branches.indexed) ...[
+                if (i > 0) const SizedBox(height: 10),
+                Text(k['name'], style: headline.copyWith(fontSize: 15), maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(text: 'Lv ${k['level']}  '),
+                      TextSpan(
+                        text: '${(progress(k) * 100).round()}%',
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                  style: TextStyle(color: colors[i], fontFamily: rounded, fontSize: 22, fontWeight: FontWeight.w700),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
     ),
   );
 }
