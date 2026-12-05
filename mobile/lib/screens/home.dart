@@ -94,7 +94,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       currentIndex: _tab,
                       onTap: _select,
                       tint: Palette.ink,
-                      iconSize: 20, // UITabBar's own symbol size; the package default runs large
+                      iconSize: 17, // pointSize; the package default (25) runs large
                     )
                   : _Dock(index: _tab, onTap: _select),
             ),
