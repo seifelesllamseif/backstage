@@ -371,3 +371,96 @@ Future<T?> showSheet<T>(BuildContext context, WidgetBuilder builder) => showModa
     ),
   ),
 );
+
+// ─── Motion ────────────────────────────────────────────────────────────
+
+/// Fades and rises into place once, [index] steps after its siblings.
+class Reveal extends StatefulWidget {
+  const Reveal({super.key, required this.child, this.index = 0});
+  final Widget child;
+  final int index;
+  @override
+  State<Reveal> createState() => _RevealState();
+}
+
+class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
+  late final _t = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(Duration(milliseconds: 45 * widget.index.clamp(0, 10)), () {
+      if (mounted) _c.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: _t,
+    child: SlideTransition(
+      position: Tween(begin: const Offset(0, 0.12), end: Offset.zero).animate(_t),
+      child: widget.child,
+    ),
+  );
+}
+
+/// Text that rolls up to its new value instead of jumping.
+class Rolling extends StatelessWidget {
+  const Rolling(this.text, {super.key, this.style});
+  final String text;
+  final TextStyle? style;
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: const Duration(milliseconds: 320),
+    switchInCurve: Curves.easeOutBack,
+    switchOutCurve: Curves.easeIn,
+    layoutBuilder: (cur, prev) => Stack(alignment: Alignment.centerRight, children: [...prev, ?cur]),
+    transitionBuilder: (child, a) {
+      final incoming = child.key == ValueKey(text);
+      return ClipRect(
+        child: SlideTransition(
+          position: Tween(begin: Offset(0, incoming ? 0.8 : -0.8), end: Offset.zero).animate(a),
+          child: FadeTransition(opacity: a, child: child),
+        ),
+      );
+    },
+    child: Text(text, key: ValueKey(text), style: style),
+  );
+}
+
+/// Replays a short fade-and-settle every time [active] turns on.
+class TabEntrance extends StatefulWidget {
+  const TabEntrance({super.key, required this.active, required this.child});
+  final bool active;
+  final Widget child;
+  @override
+  State<TabEntrance> createState() => _TabEntranceState();
+}
+
+class _TabEntranceState extends State<TabEntrance> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 300), value: 1);
+  late final _t = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
+  @override
+  void didUpdateWidget(TabEntrance old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !old.active) _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: Tween(begin: 0.0, end: 1.0).animate(_t),
+    child: ScaleTransition(scale: Tween(begin: 0.97, end: 1.0).animate(_t), child: widget.child),
+  );
+}

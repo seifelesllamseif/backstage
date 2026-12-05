@@ -86,12 +86,17 @@ class _HabitsTabState extends ConsumerState<HabitsTab> {
             if (me.hasError && me.value == null) Text('${me.error}', style: body),
             if (me.value != null && flowers.isEmpty) _Empty(onAdd: () => _add(context)),
             if (flowers.isNotEmpty) ...[
-              _Today(done: doneCount, total: flowers.length),
+              Reveal(
+                child: _Today(done: doneCount, total: flowers.length),
+              ),
               const Padding(
                 padding: EdgeInsets.fromLTRB(4, 28, 0, 10),
                 child: Text('This week', style: section),
               ),
-              Group(indent: 72, children: [for (final f in flowers) _row(f)]),
+              Group(
+                indent: 72,
+                children: [for (final (i, f) in flowers.indexed) Reveal(key: ValueKey(f['id']), index: i + 1, child: _row(f))],
+              ),
               const Padding(
                 padding: EdgeInsets.fromLTRB(16, 10, 16, 0),
                 child: Text('Swipe left to remove a habit. Flowers reset every Monday.', style: caption),

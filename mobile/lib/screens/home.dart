@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:convert';
 
 import 'package:cupertino_native_better/cupertino_native_better.dart';
@@ -61,11 +62,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         children: [
           IndexedStack(
             index: _tab,
-            children: const [
-              TreeTab(),
+            children: [
+              TabEntrance(active: _tab == 0, child: const TreeTab()),
               // Cream page: dark status bar (the sky tabs set their own).
-              AnnotatedRegion(value: SystemUiOverlayStyle.dark, child: HabitsTab()),
-              GardenTab(),
+              TabEntrance(
+                active: _tab == 1,
+                child: const AnnotatedRegion(value: SystemUiOverlayStyle.dark, child: HabitsTab()),
+              ),
+              TabEntrance(active: _tab == 2, child: const GardenTab()),
             ],
           ),
           Positioned(
@@ -387,7 +391,8 @@ class _TreeTabState extends ConsumerState<TreeTab> {
                   if (me.isLoading && data == null)
                     const Padding(padding: EdgeInsets.all(30), child: CupertinoActivityIndicator()),
                   if (me.hasError && data == null) _Error(me.error!, onRetry: () => ref.invalidate(meProvider)),
-                  if (data != null) ..._details(data),
+                  if (data != null)
+                    for (final (i, w) in _details(data).indexed) Reveal(index: i, child: w),
                 ],
               ),
             ),
@@ -630,12 +635,7 @@ class _Metric extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
           children: [
-            TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: value.toDouble()),
-              duration: const Duration(milliseconds: 900),
-              curve: Curves.easeOutCubic,
-              builder: (_, v, _) => Text('${v.round()}', style: number.copyWith(fontSize: 34)),
-            ),
+            Rolling('$value', style: number.copyWith(fontSize: 34)),
             Text(unit, style: headline.copyWith(color: Palette.muted)),
           ],
         ),
@@ -674,7 +674,7 @@ class _Week extends StatelessWidget {
                   ],
                 ),
               ),
-              Text('+$total', style: number.copyWith(fontSize: 28, color: Palette.leaf)),
+              Rolling('+$total', style: number.copyWith(fontSize: 28, color: Palette.leaf)),
             ],
           ),
           const SizedBox(height: 16),
@@ -750,9 +750,9 @@ class _SkillRow extends StatelessWidget {
           Ring(
             value: level >= 10 ? 1 : (leaves - cur) / (next - cur),
             color: color,
-            child: Text(
+            child: Rolling(
               '$level',
-              style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 16, letterSpacing: -0.4),
+              style: const TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 16, letterSpacing: -0.4),
             ),
           ),
           const SizedBox(width: 14),
@@ -769,7 +769,7 @@ class _SkillRow extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text('$leaves', style: headline.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+              Rolling('$leaves', style: headline.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
               Text(leaves == 1 ? 'leaf' : 'leaves', style: caption),
             ],
           ),
@@ -779,16 +779,7 @@ class _SkillRow extends StatelessWidget {
               container: true, // its own control, not merged into the row
               button: true,
               label: 'Log a step on ${k['name']}',
-              child: Pressable(
-                scale: 0.85,
-                onTap: () => tab.step(goal!),
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: const BoxDecoration(color: Palette.ink, shape: BoxShape.circle),
-                  child: const Icon(CupertinoIcons.plus, color: Colors.white, size: 20),
-                ),
-              ),
+              child: _StepButton(onTap: () => tab.step(goal!)),
             ),
           ],
         ],
@@ -1257,5 +1248,62 @@ class _ReminderToggleState extends State<_ReminderToggle> {
             final granted = await Reminders.setEnabled(v);
             setState(() => _on = granted);
           },
+  );
+}
+
+/// The + on a goal: pops and flips to "+1" the moment you tap, before the
+/// server answers. (Inside the card, so nothing can float outside it.)
+class _StepButton extends StatefulWidget {
+  const _StepButton({required this.onTap});
+  final VoidCallback onTap;
+  @override
+  State<_StepButton> createState() => _StepButtonState();
+}
+
+class _StepButtonState extends State<_StepButton> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+    scale: 0.85,
+    onTap: () {
+      _c.forward(from: 0);
+      widget.onTap();
+    },
+    child: AnimatedBuilder(
+      animation: _c,
+      builder: (_, _) {
+        final t = _c.value;
+        final pop = math.sin(math.pi * (t * 2.5).clamp(0, 1)); // up and back in the first ~360ms
+        return Transform.scale(
+          scale: 1 + 0.2 * pop,
+          child: Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(color: Palette.ink, shape: BoxShape.circle),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 180),
+              transitionBuilder: (c, a) => ScaleTransition(
+                scale: a,
+                child: FadeTransition(opacity: a, child: c),
+              ),
+              child: _c.isAnimating
+                  ? const Text(
+                      '+1',
+                      key: ValueKey(1),
+                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15),
+                    )
+                  : const Icon(CupertinoIcons.plus, key: ValueKey(0), color: Colors.white, size: 20),
+            ),
+          ),
+        );
+      },
+    ),
   );
 }
