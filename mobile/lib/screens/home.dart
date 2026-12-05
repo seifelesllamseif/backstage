@@ -74,7 +74,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             bottom: 0,
             child: SafeArea(
               top: false,
-              child: _Dock(index: _tab, onTap: _select),
+              child: nativeGlass
+                  // Apple's own iOS 26 tab bar (what Instagram and WhatsApp use):
+                  // Liquid Glass, system sizes, outline icons that fill when selected.
+                  ? CNTabBar(
+                      items: const [
+                        CNTabBarItem(label: 'Tree', icon: CNSymbol('leaf'), activeIcon: CNSymbol('leaf.fill')),
+                        CNTabBarItem(
+                          label: 'Habits',
+                          icon: CNSymbol('checkmark.circle'),
+                          activeIcon: CNSymbol('checkmark.circle.fill'),
+                        ),
+                        CNTabBarItem(
+                          label: 'Garden',
+                          icon: CNSymbol('person.2'),
+                          activeIcon: CNSymbol('person.2.fill'),
+                        ),
+                      ],
+                      currentIndex: _tab,
+                      onTap: _select,
+                      tint: Palette.ink,
+                      iconSize: 20, // UITabBar's own symbol size; the package default runs large
+                    )
+                  : _Dock(index: _tab, onTap: _select),
             ),
           ),
         ],
@@ -83,7 +105,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
-/// Floating black dock, icon over label: the tab bar on every platform.
+/// Floating black dock, icon over label: the tab bar for Android and older iOS.
 class _Dock extends StatelessWidget {
   const _Dock({required this.index, required this.onTap});
   final int index;
