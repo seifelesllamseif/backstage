@@ -6,25 +6,31 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-// Minimal mono: white paper, black ink, hairlines. The tree is the only
-// colour on screen, so every accent below is ink except destructive red.
-// The system font (SF Pro on iOS).
+// Apple Fitness: true black, #1C1C1E cards, white type, and the bright
+// ring colours as the only accents. The system font (SF Pro on iOS).
 class Palette {
-  static const bg = Color(0xFFFFFFFF);
-  static const card = Color(0xFFFFFFFF);
-  static const ink = Color(0xFF0A0A0A);
-  static const muted = Color(0xFF9A9A9A);
-  static const line = Color(0xFFEDEDED);
-  static const leaf = ink;
-  static const sprout = Color(0xFFE4E4E4);
-  static const forest = ink;
-  static const flame = ink;
-  static const sky = Color(0xFFF2F2F2);
-  static const dusk = ink;
-  static const plum = ink;
-  static const blossom = ink;
-  static const red = Color(0xFFE5484D);
+  static const bg = Color(0xFF000000);
+  static const card = Color(0xFF1C1C1E);
+  static const tile = Color(0xFF2C2C2E); // raised bits inside a card
+  static const ink = Color(0xFFFFFFFF);
+  static const muted = Color(0xFF8E8E93);
+  static const line = Color(0xFF38383A);
+  static const leaf = Color(0xFFA6FF00); // Fitness exercise green
+  static const sprout = Color(0xFF3A4D1A); // dim green for past days
+  static const forest = leaf; // primary buttons: green, black label
+  static const flame = Color(0xFFFF9F0A);
+  static const sky = Color(0xFF00E5FF);
+  static const dusk = sky;
+  static const plum = Color(0xFFBF5AF2);
+  static const blossom = Color(0xFFFF2D6F); // Fitness move pink
+  static const red = Color(0xFFFF453A);
+
+  /// One per branch, outer ring first.
+  static const rings = [leaf, sky, blossom, flame, plum, Color(0xFFFFD60A), Color(0xFF64D2FF)];
 }
+
+/// Rounded SF for numbers, as Fitness uses; falls back to SF Pro.
+const rounded = '.SF Pro Rounded';
 
 /// iOS 26+ draws Liquid Glass itself; everywhere else gets a Flutter
 /// stand-in.
@@ -38,6 +44,7 @@ ThemeData buildTheme() {
     useMaterial3: true,
     colorScheme: ColorScheme.fromSeed(
       seedColor: Palette.leaf,
+      brightness: Brightness.dark,
       surface: Palette.bg,
       primary: Palette.leaf,
       onSurface: Palette.ink,
@@ -45,13 +52,13 @@ ThemeData buildTheme() {
     scaffoldBackgroundColor: Palette.bg,
     splashFactory: NoSplash.splashFactory,
     highlightColor: Colors.transparent,
-    cupertinoOverrideTheme: const CupertinoThemeData(primaryColor: Palette.forest, brightness: Brightness.light),
+    cupertinoOverrideTheme: const CupertinoThemeData(primaryColor: Palette.forest, brightness: Brightness.dark),
   );
   return base.copyWith(
     textTheme: base.textTheme.apply(bodyColor: Palette.ink, displayColor: Palette.ink),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: Palette.bg,
+      fillColor: Palette.tile,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       hintStyle: const TextStyle(color: Palette.muted, fontWeight: FontWeight.w400),
       prefixIconColor: Palette.muted,
@@ -62,7 +69,7 @@ ThemeData buildTheme() {
       ),
     ),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: Palette.forest,
+      backgroundColor: Palette.tile,
       behavior: SnackBarBehavior.floating,
       contentTextStyle: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white, fontSize: 15),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
@@ -90,9 +97,10 @@ const headline = TextStyle(fontSize: 16, fontWeight: FontWeight.w600, letterSpac
 const body = TextStyle(fontSize: 15, color: Palette.muted, height: 1.35, letterSpacing: -0.1);
 const caption = TextStyle(fontSize: 13, color: Palette.muted, fontWeight: FontWeight.w500);
 const number = TextStyle(
+  fontFamily: rounded,
   fontSize: 42,
-  fontWeight: FontWeight.w600,
-  letterSpacing: -2.2,
+  fontWeight: FontWeight.w700,
+  letterSpacing: -1.2,
   height: 1,
   fontFeatures: [FontFeature.tabularFigures()],
 );
@@ -248,9 +256,9 @@ class Frosted extends StatelessWidget {
         filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: color ?? Colors.white.withValues(alpha: 0.72),
+            color: color ?? Palette.card.withValues(alpha: 0.72),
             borderRadius: BorderRadius.circular(radius),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.7), width: 0.8),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.08), width: 0.8),
           ),
           child: child,
         ),
@@ -280,7 +288,7 @@ class Group extends StatelessWidget {
   );
 }
 
-/// Grey square holding an ink glyph. [color] is ignored in mono.
+/// Tinted square holding a glyph in [color], like Fitness's metric icons.
 class IconTile extends StatelessWidget {
   const IconTile(this.icon, this.color, {super.key, this.size = 32});
   final IconData icon;
@@ -290,8 +298,8 @@ class IconTile extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: size,
     height: size,
-    decoration: BoxDecoration(borderRadius: BorderRadius.circular(size * 0.3), color: const Color(0xFFF2F2F2)),
-    child: Icon(icon, color: Palette.ink, size: size * 0.54),
+    decoration: BoxDecoration(borderRadius: BorderRadius.circular(size * 0.3), color: color.withValues(alpha: 0.18)),
+    child: Icon(icon, color: color, size: size * 0.54),
   );
 }
 
@@ -329,7 +337,7 @@ class _RingPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
       ..strokeCap = StrokeCap.round;
-    canvas.drawArc(rect, 0, math.pi * 2, false, p..color = color.withValues(alpha: 0.16));
+    canvas.drawArc(rect, 0, math.pi * 2, false, p..color = color.withValues(alpha: 0.22));
     if (value > 0) canvas.drawArc(rect, -math.pi / 2, math.pi * 2 * value, false, p..color = color);
   }
 
@@ -362,7 +370,7 @@ Future<T?> showSheet<T>(BuildContext context, WidgetBuilder builder) => showModa
               width: 36,
               height: 5,
               margin: const EdgeInsets.only(top: 8, bottom: 12),
-              decoration: BoxDecoration(color: const Color(0x2615241B), borderRadius: BorderRadius.circular(3)),
+              decoration: BoxDecoration(color: Palette.line, borderRadius: BorderRadius.circular(3)),
             ),
           ),
           Flexible(child: builder(c)),
@@ -371,3 +379,96 @@ Future<T?> showSheet<T>(BuildContext context, WidgetBuilder builder) => showModa
     ),
   ),
 );
+
+// ─── Motion ────────────────────────────────────────────────────────────
+
+/// Fades and rises into place once, [index] steps after its siblings.
+class Reveal extends StatefulWidget {
+  const Reveal({super.key, required this.child, this.index = 0});
+  final Widget child;
+  final int index;
+  @override
+  State<Reveal> createState() => _RevealState();
+}
+
+class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
+  late final _t = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(Duration(milliseconds: 45 * widget.index.clamp(0, 10)), () {
+      if (mounted) _c.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: _t,
+    child: SlideTransition(
+      position: Tween(begin: const Offset(0, 0.12), end: Offset.zero).animate(_t),
+      child: widget.child,
+    ),
+  );
+}
+
+/// Text that rolls up to its new value instead of jumping.
+class Rolling extends StatelessWidget {
+  const Rolling(this.text, {super.key, this.style});
+  final String text;
+  final TextStyle? style;
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: const Duration(milliseconds: 320),
+    switchInCurve: Curves.easeOutBack,
+    switchOutCurve: Curves.easeIn,
+    layoutBuilder: (cur, prev) => Stack(alignment: Alignment.centerRight, children: [...prev, ?cur]),
+    transitionBuilder: (child, a) {
+      final incoming = child.key == ValueKey(text);
+      return ClipRect(
+        child: SlideTransition(
+          position: Tween(begin: Offset(0, incoming ? 0.8 : -0.8), end: Offset.zero).animate(a),
+          child: FadeTransition(opacity: a, child: child),
+        ),
+      );
+    },
+    child: Text(text, key: ValueKey(text), style: style),
+  );
+}
+
+/// Replays a short fade-and-settle every time [active] turns on.
+class TabEntrance extends StatefulWidget {
+  const TabEntrance({super.key, required this.active, required this.child});
+  final bool active;
+  final Widget child;
+  @override
+  State<TabEntrance> createState() => _TabEntranceState();
+}
+
+class _TabEntranceState extends State<TabEntrance> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 300), value: 1);
+  late final _t = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
+  @override
+  void didUpdateWidget(TabEntrance old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !old.active) _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: Tween(begin: 0.0, end: 1.0).animate(_t),
+    child: ScaleTransition(scale: Tween(begin: 0.97, end: 1.0).animate(_t), child: widget.child),
+  );
+}

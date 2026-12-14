@@ -86,12 +86,19 @@ class _HabitsTabState extends ConsumerState<HabitsTab> {
             if (me.hasError && me.value == null) Text('${me.error}', style: body),
             if (me.value != null && flowers.isEmpty) _Empty(onAdd: () => _add(context)),
             if (flowers.isNotEmpty) ...[
-              _Today(done: doneCount, total: flowers.length),
+              Reveal(
+                child: _Today(done: doneCount, total: flowers.length),
+              ),
               const Padding(
                 padding: EdgeInsets.fromLTRB(4, 28, 0, 10),
                 child: Text('This week', style: section),
               ),
-              Group(indent: 72, children: [for (final f in flowers) _row(f)]),
+              Group(
+                indent: 72,
+                children: [
+                  for (final (i, f) in flowers.indexed) Reveal(key: ValueKey(f['id']), index: i + 1, child: _row(f)),
+                ],
+              ),
               const Padding(
                 padding: EdgeInsets.fromLTRB(16, 10, 16, 0),
                 child: Text('Swipe left to remove a habit. Flowers reset every Monday.', style: caption),
@@ -235,10 +242,10 @@ class _HabitsTabState extends ConsumerState<HabitsTab> {
                           decoration: BoxDecoration(
                             color: hexColor(h),
                             shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 3),
+                            border: Border.all(color: Palette.bg, width: 3),
                             boxShadow: [
                               BoxShadow(
-                                color: h == color ? Palette.ink : const Color(0x1A15241B),
+                                color: h == color ? Palette.ink : Palette.line,
                                 spreadRadius: h == color ? 2 : 1,
                               ),
                             ],
@@ -300,7 +307,7 @@ class _Check extends StatelessWidget {
             shape: BoxShape.circle,
             border: done ? null : Border.all(color: color.withValues(alpha: 0.45), width: 2),
           ),
-          child: done ? const Icon(CupertinoIcons.checkmark_alt, size: 22, color: Colors.white) : null,
+          child: done ? const Icon(CupertinoIcons.checkmark_alt, size: 22, color: Palette.bg) : null,
         ),
       ),
     ),
@@ -359,7 +366,7 @@ class _Empty extends StatelessWidget {
         Container(
           width: 76,
           height: 76,
-          decoration: const BoxDecoration(color: Color(0xFFF2F2F2), shape: BoxShape.circle),
+          decoration: BoxDecoration(color: Palette.blossom.withValues(alpha: 0.18), shape: BoxShape.circle),
           child: const Icon(Icons.local_florist_rounded, size: 40, color: Palette.blossom),
         ),
         const SizedBox(height: 16),
